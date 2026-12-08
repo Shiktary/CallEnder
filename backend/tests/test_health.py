@@ -1,16 +1,11 @@
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
 
-from app.config import Settings
 from app.main import create_app
+from tests.settings import make_settings
 
 
 def test_health_reports_ok() -> None:
-    settings = Settings(
-        database_url=SecretStr("postgresql+psycopg://unused"),
-        app_origin="http://localhost:3000",
-    )
-    client = TestClient(create_app(settings))
+    client = TestClient(create_app(make_settings()))
 
     response = client.get("/api/health")
 

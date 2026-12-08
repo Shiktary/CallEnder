@@ -9,7 +9,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app import models  # noqa: F401  (registers the tables on Base)
-from app.config import load_settings
+from app.config import load_database_settings
 from app.db import Base
 
 config = context.config
@@ -24,7 +24,7 @@ target_metadata = Base.metadata
 def database_url() -> str:
     # Tests pass their own URL; everything else uses the application settings.
     url: str | None = config.attributes.get("database_url")
-    return url or load_settings().database_url.get_secret_value()
+    return url or load_database_settings().database_url.get_secret_value()
 
 
 def run_migrations(connection: Connection) -> None:

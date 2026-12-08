@@ -31,6 +31,7 @@ npm-debug.log*
 # End-to-end test output
 playwright-report/
 test-results/
+docs/
 
 # Logs, editors, operating system
 *.log

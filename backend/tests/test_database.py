@@ -3,14 +3,13 @@ from typing import Annotated
 import pytest
 from fastapi import Depends
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import Settings
 from app.db import get_session
 from app.main import create_app
 from tests.database import isolated_session
+from tests.settings import make_settings
 
 pytestmark = pytest.mark.anyio
 
@@ -33,7 +32,7 @@ async def test_committed_changes_do_not_outlive_the_test(database_url: str) -> N
 
 
 def test_requests_get_a_working_session(database_url: str) -> None:
-    settings = Settings(database_url=SecretStr(database_url), app_origin="http://localhost:3000")
+    settings = make_settings(database_url=database_url)
     app = create_app(settings)
 
     @app.get("/probe")

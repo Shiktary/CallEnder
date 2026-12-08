@@ -18,6 +18,8 @@ cp .env.example .env
 
 Fill in the empty values. `.env` is ignored by Git; keep secrets only there. To start the app today, only `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` are required.
 
+For Google sign-in and AI parsing credentials, follow [docs/google-setup.md](docs/google-setup.md).
+
 ## Run
 
 ```bash
@@ -26,6 +28,7 @@ docker compose up --build
 
 - App: http://localhost:3000
 - Health check: http://localhost:3000/api/health
+- Sign in with Google: http://localhost:3000/api/auth/login (use `localhost`, not `127.0.0.1`)
 
 On first start, and after pulling new migrations, update the database from a second terminal:
 
