@@ -1,9 +1,9 @@
-"""Sign-in and session endpoints. The browser reaches them through the frontend's /api proxy."""
+"""Authentication endpoints. The browser reaches them through the frontend's /api proxy."""
 
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Request, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings
 from app.crypto import TokenCipher
 from app.db import get_session
-from app.integrations.google_oauth import GoogleOAuth, SignInError
+from app.integrations.google_oauth import GoogleOAuth, GoogleUnavailableError, SignInError
 from app.security import SESSION_COOKIE, CurrentUser
+from app.services import google_connection
 from app.services.auth import SESSION_LIFETIME, end_session, is_google_connected, sign_in
 
 logger = logging.getLogger(__name__)
@@ -81,3 +82,18 @@ async def logout(
         SESSION_COOKIE, httponly=True, samesite="lax", secure=settings.secure_cookies
     )
     return response
+
+
+@router.post("/disconnect", status_code=status.HTTP_204_NO_CONTENT)
+async def disconnect(
+    request: Request, user: CurrentUser, db: Annotated[AsyncSession, Depends(get_session)]
+) -> None:
+    """Remove the app's access to the user's Google account. They stay signed in."""
+    google: GoogleOAuth = request.app.state.google_oauth
+    cipher: TokenCipher = request.app.state.token_cipher
+    try:
+        await google_connection.disconnect(db, user.id, google, cipher)
+    except GoogleUnavailableError:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY, "Could not reach Google. Try again."
+        ) from None

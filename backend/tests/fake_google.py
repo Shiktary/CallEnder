@@ -32,6 +32,13 @@ class FakeGoogle:
         # Remembered from the authorization request.
         self.nonce = ""
         self.code_challenge = ""
+        # Refresh and revoke behaviour. `outage` replaces their normal answers.
+        self.refresh_token_is_valid = True
+        self.outage: tuple[int, dict[str, str]] | None = None
+        self.unreachable = False
+        # What the app sent to those two endpoints.
+        self.refresh_requests: list[dict[str, str]] = []
+        self.revoke_requests: list[httpx2.Request] = []
 
     @property
     def transport(self) -> httpx2.MockTransport:
@@ -52,12 +59,44 @@ class FakeGoogle:
         if request.url.path == "/jwks":
             return httpx2.Response(200, json={"keys": [self.key.as_dict(private=False)]})
         if request.url.path == "/token":
+            form = _form(request)
+            if form["grant_type"] == "refresh_token":
+                return self.refresh(form)
             return self.token(request)
+        if request.url.path == "/revoke":
+            return self.revoke(request)
         return httpx2.Response(404)
 
+    def refresh(self, form: dict[str, str]) -> httpx2.Response:
+        self.refresh_requests.append(form)
+        if (failure := self._failure()) is not None:
+            return failure
+        if not self.refresh_token_is_valid:
+            return httpx2.Response(400, json={"error": "invalid_grant"})
+        return httpx2.Response(
+            200,
+            json={"access_token": "fresh-access-token", "expires_in": 3599, "token_type": "Bearer"},
+        )
+
+    def revoke(self, request: httpx2.Request) -> httpx2.Response:
+        self.revoke_requests.append(request)
+        if (failure := self._failure()) is not None:
+            return failure
+        if not self.refresh_token_is_valid:
+            return httpx2.Response(400, json={"error": "invalid_token"})
+        self.refresh_token_is_valid = False
+        return httpx2.Response(200)
+
+    def _failure(self) -> httpx2.Response | None:
+        if self.unreachable:
+            raise httpx2.ConnectError("network is unreachable")
+        if self.outage is None:
+            return None
+        status, body = self.outage
+        return httpx2.Response(status, json=body)
+
     def token(self, request: httpx2.Request) -> httpx2.Response:
-        form = parse_qs(request.content.decode())
-        verifier = form.get("code_verifier", [""])[0]
+        verifier = _form(request).get("code_verifier", "")
         digest = hashlib.sha256(verifier.encode()).digest()
         if base64.urlsafe_b64encode(digest).rstrip(b"=").decode() != self.code_challenge:
             return httpx2.Response(400, json={"error": "invalid_grant"})
@@ -87,3 +126,7 @@ class FakeGoogle:
         if self.refresh_token:
             body["refresh_token"] = self.refresh_token
         return httpx2.Response(200, json=body)
+
+
+def _form(request: httpx2.Request) -> dict[str, str]:
+    return {name: values[0] for name, values in parse_qs(request.content.decode()).items()}
