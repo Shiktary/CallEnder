@@ -27,6 +27,21 @@ docker compose up --build
 - App: http://localhost:3000
 - Health check: http://localhost:3000/api/health
 
+On first start, and after pulling new migrations, update the database from a second terminal:
+
+```bash
+docker compose exec backend alembic upgrade head
+```
+
+## Backend tests
+
+Some tests need PostgreSQL running. They use a separate database named `<POSTGRES_DB>_test`, created automatically.
+
+```bash
+docker compose up -d postgres
+cd backend && uv run pytest
+```
+
 Changes under `backend/app` and `frontend/src` reload automatically. After changing dependencies or configuration files, run the command again.
 
 `docker compose down` stops the app and keeps the database. Adding `--volumes` deletes the database.

@@ -6,7 +6,7 @@ demands credentials for features that do not exist yet.
 
 from pathlib import Path
 
-from pydantic import SecretStr, ValidationError
+from pydantic import SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -21,6 +21,14 @@ class Settings(BaseSettings):
 
     database_url: SecretStr
     app_origin: str
+
+    @field_validator("database_url")
+    @classmethod
+    def require_psycopg_url(cls, value: SecretStr) -> SecretStr:
+        # Checked here because SQLAlchemy's own error would print the password.
+        if not value.get_secret_value().startswith("postgresql+psycopg://"):
+            raise ValueError("must start with postgresql+psycopg://")
+        return value
 
 
 def load_settings(env_file: Path | None = ENV_FILE) -> Settings:

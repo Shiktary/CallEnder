@@ -7,7 +7,7 @@ from app.main import create_app
 
 def test_health_reports_ok() -> None:
     settings = Settings(
-        database_url=SecretStr("postgresql://unused"),
+        database_url=SecretStr("postgresql+psycopg://unused"),
         app_origin="http://localhost:3000",
     )
     client = TestClient(create_app(settings))
