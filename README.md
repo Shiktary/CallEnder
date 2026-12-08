@@ -2,7 +2,7 @@
 
 Describe an event in plain English, review the structured result, and confirm before it is created in Google Calendar.
 
-**Status:** early development. There is no runnable application yet.
+**Status:** early development. The app starts, but has no features yet.
 
 ## Documents
 
@@ -16,4 +16,17 @@ Describe an event in plain English, review the structured result, and confirm be
 cp .env.example .env
 ```
 
-Fill in the empty values. `.env` is ignored by Git; keep secrets only there.
+Fill in the empty values. `.env` is ignored by Git; keep secrets only there. To start the app today, only `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` are required.
+
+## Run
+
+```bash
+docker compose up --build
+```
+
+- App: http://localhost:3000
+- Health check: http://localhost:3000/api/health
+
+Changes under `backend/app` and `frontend/src` reload automatically. After changing dependencies or configuration files, run the command again.
+
+`docker compose down` stops the app and keeps the database. Adding `--volumes` deletes the database.
