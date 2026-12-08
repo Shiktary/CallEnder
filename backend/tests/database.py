@@ -62,8 +62,11 @@ async def isolated_session(url: str) -> AsyncIterator[AsyncSession]:
     try:
         async with engine.connect() as connection:
             transaction = await connection.begin()
+            # expire_on_commit matches the application's sessions.
             async with AsyncSession(
-                bind=connection, join_transaction_mode="create_savepoint"
+                bind=connection,
+                join_transaction_mode="create_savepoint",
+                expire_on_commit=False,
             ) as session:
                 yield session
             await transaction.rollback()

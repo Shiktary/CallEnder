@@ -8,6 +8,7 @@ from sqlalchemy import NullPool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app import models  # noqa: F401  (registers the tables on Base)
 from app.config import load_settings
 from app.db import Base
 

@@ -1,17 +1,8 @@
-from pathlib import Path
-
 import psycopg
 from alembic import command
-from alembic.config import Config
 from alembic.script import ScriptDirectory
 
-BACKEND_DIR = Path(__file__).resolve().parents[1]
-
-
-def alembic_config(database_url: str) -> Config:
-    config = Config(BACKEND_DIR / "alembic.ini")
-    config.attributes["database_url"] = database_url
-    return config
+from tests.conftest import alembic_config
 
 
 def applied_revisions(database_url: str) -> list[str]:
