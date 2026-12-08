@@ -1,14 +1,7 @@
 # Google Calendar Assistant
 
-Describe an event in plain English, review the structured result, and confirm before it is created in Google Calendar.
 
 **Status:** early development. The app starts, but has no features yet.
-
-## Documents
-
-- [PROJECT_BRIEF.md](PROJECT_BRIEF.md): requirements, architecture, security
-- [PLAN.md](PLAN.md): tasks and progress
-- [CLAUDE.md](CLAUDE.md): development rules
 
 ## Configuration
 
