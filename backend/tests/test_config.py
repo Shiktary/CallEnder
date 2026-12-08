@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from app.config import ConfigurationError, load_database_settings, load_settings
-from tests.settings import SETTINGS_VALUES
+from tests.settings import SETTINGS_VALUES, make_settings
 
 
 def set_all(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -110,3 +110,12 @@ def test_migrations_need_only_the_database_url(monkeypatch: pytest.MonkeyPatch) 
     settings = load_database_settings(env_file=None)
 
     assert settings.database_url.get_secret_value() == "postgresql+psycopg://db/app"
+
+
+def test_app_origin_ignores_a_trailing_slash() -> None:
+    # Browsers send Origin without one, and the request check compares exactly.
+    settings = make_settings(
+        database_url="postgresql+psycopg://unused", app_origin="http://localhost:3000/"
+    )
+
+    assert settings.app_origin == "http://localhost:3000"

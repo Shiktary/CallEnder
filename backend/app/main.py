@@ -13,6 +13,7 @@ from app.db import create_engine
 from app.integrations.google_oauth import GoogleOAuth
 from app.log_redaction import RedactOAuthCallback
 from app.routers import auth, health
+from app.security import require_same_origin
 
 _redact_oauth_callback = RedactOAuthCallback()
 
@@ -46,6 +47,7 @@ def create_app(
         same_site="lax",
         https_only=settings.secure_cookies,
     )
+    app.middleware("http")(require_same_origin)
     app.include_router(health.router)
     app.include_router(auth.router)
     return app

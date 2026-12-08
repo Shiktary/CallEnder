@@ -1,6 +1,4 @@
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
-from urllib.parse import parse_qs, urlsplit
 
 import httpx2
 import pytest
@@ -10,59 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
 from app.crypto import TokenCipher
-from app.db import get_session
-from app.main import create_app
 from app.models import GoogleCredential, User, UserSession
 from app.services.auth import hash_session_token
 from tests.fake_google import CALENDAR_SCOPE, FakeGoogle
 from tests.settings import make_settings
+from tests.signin import client_for, sign_in, start_sign_in
 
 pytestmark = pytest.mark.anyio
 
 ORIGIN = "http://localhost:3000"
-
-
-@pytest.fixture
-def settings() -> Settings:
-    return make_settings()
-
-
-@pytest.fixture
-def google(settings: Settings) -> FakeGoogle:
-    return FakeGoogle(settings.google_client_id)
-
-
-def client_for(
-    settings: Settings, google: FakeGoogle, db_session: AsyncSession
-) -> httpx2.AsyncClient:
-    app = create_app(settings, google_transport=google.transport)
-    app.dependency_overrides[get_session] = lambda: db_session
-    return httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url=settings.app_origin)
-
-
-@pytest.fixture
-async def client(
-    settings: Settings, google: FakeGoogle, db_session: AsyncSession
-) -> AsyncIterator[httpx2.AsyncClient]:
-    async with client_for(settings, google, db_session) as client:
-        yield client
-
-
-async def start_sign_in(client: httpx2.AsyncClient, google: FakeGoogle) -> dict[str, str]:
-    response = await client.get("/api/auth/login")
-    assert response.status_code == 302
-    query = parse_qs(urlsplit(response.headers["location"]).query)
-    params = {name: values[0] for name, values in query.items()}
-    google.nonce = params["nonce"]
-    google.code_challenge = params["code_challenge"]
-    return params
-
-
-async def sign_in(client: httpx2.AsyncClient, google: FakeGoogle) -> httpx2.Response:
-    params = await start_sign_in(client, google)
-    return await client.get(
-        "/api/auth/callback", params={"code": "fake-code", "state": params["state"]}
-    )
 
 
 async def row_counts(db_session: AsyncSession) -> list[int | None]:

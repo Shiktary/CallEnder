@@ -43,6 +43,11 @@ class Settings(DatabaseSettings):
     token_encryption_key: SecretStr
     allowed_emails: str
 
+    @field_validator("app_origin")
+    @classmethod
+    def strip_trailing_slash(cls, value: str) -> str:
+        return value.rstrip("/")
+
     @field_validator("token_encryption_key")
     @classmethod
     def require_fernet_key(cls, value: SecretStr) -> SecretStr:

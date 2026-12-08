@@ -1,12 +1,17 @@
 from collections.abc import AsyncIterator
 from pathlib import Path
 
+import httpx2
 import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings
 from tests.database import create_test_database, isolated_session
+from tests.fake_google import FakeGoogle
+from tests.settings import make_settings
+from tests.signin import client_for
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -34,3 +39,21 @@ def database_url() -> str:
 async def db_session(database_url: str) -> AsyncIterator[AsyncSession]:
     async with isolated_session(database_url) as session:
         yield session
+
+
+@pytest.fixture
+def settings() -> Settings:
+    return make_settings()
+
+
+@pytest.fixture
+def google(settings: Settings) -> FakeGoogle:
+    return FakeGoogle(settings.google_client_id)
+
+
+@pytest.fixture
+async def client(
+    settings: Settings, google: FakeGoogle, db_session: AsyncSession
+) -> AsyncIterator[httpx2.AsyncClient]:
+    async with client_for(settings, google, db_session) as client:
+        yield client

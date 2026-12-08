@@ -4,7 +4,7 @@ import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -67,3 +67,24 @@ async def sign_in(
     )
     await db.commit()
     return token
+
+
+async def find_session_user(db: AsyncSession, token: str) -> User | None:
+    """The user a session token belongs to, unless the session expired or ended."""
+    return await db.scalar(
+        select(User)
+        .join(UserSession, UserSession.user_id == User.id)
+        .where(
+            UserSession.token_hash == hash_session_token(token),
+            UserSession.expires_at > func.now(),
+        )
+    )
+
+
+async def end_session(db: AsyncSession, token: str) -> None:
+    await db.execute(delete(UserSession).where(UserSession.token_hash == hash_session_token(token)))
+    await db.commit()
+
+
+async def is_google_connected(db: AsyncSession, user: User) -> bool:
+    return await db.get(GoogleCredential, user.id) is not None

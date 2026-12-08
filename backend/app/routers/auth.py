@@ -1,22 +1,27 @@
-"""Sign-in endpoints. The browser reaches them through the frontend's /api proxy."""
+"""Sign-in and session endpoints. The browser reaches them through the frontend's /api proxy."""
 
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Cookie, Depends, Request, status
 from fastapi.responses import RedirectResponse, Response
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
 from app.crypto import TokenCipher
 from app.db import get_session
 from app.integrations.google_oauth import GoogleOAuth, SignInError
-from app.services.auth import SESSION_LIFETIME, sign_in
-
-SESSION_COOKIE = "ca_session"
+from app.security import SESSION_COOKIE, CurrentUser
+from app.services.auth import SESSION_LIFETIME, end_session, is_google_connected, sign_in
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth")
+
+
+class Me(BaseModel):
+    email: str
+    google_connected: bool
 
 
 def _rejected(settings: Settings, error: SignInError) -> RedirectResponse:
@@ -52,5 +57,27 @@ async def callback(request: Request, db: Annotated[AsyncSession, Depends(get_ses
         httponly=True,
         samesite="lax",
         secure=settings.secure_cookies,
+    )
+    return response
+
+
+@router.get("/me")
+async def me(user: CurrentUser, db: Annotated[AsyncSession, Depends(get_session)]) -> Me:
+    return Me(email=user.email, google_connected=await is_google_connected(db, user))
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    token: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
+) -> Response:
+    """End this browser's session. Succeeds even if it had already ended."""
+    if token:
+        await end_session(db, token)
+    settings: Settings = request.app.state.settings
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+    response.delete_cookie(
+        SESSION_COOKIE, httponly=True, samesite="lax", secure=settings.secure_cookies
     )
     return response
