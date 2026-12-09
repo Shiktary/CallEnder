@@ -1,8 +1,20 @@
-"""Keeps the one-time authorization code out of uvicorn's access log."""
+"""Keeps secrets and event text out of the logs.
+
+The one-time authorization code is removed from uvicorn's access log. Libraries that write
+secrets or event text at DEBUG level are held at INFO, so turning on DEBUG logging for the
+app cannot leak them: Authlib logs the PKCE code verifier and request tokens, and the Gemini
+SDK logs the model's answer when streaming.
+"""
 
 import logging
 
 CALLBACK_PATH = "/api/auth/callback"
+LEAKY_AT_DEBUG = ("authlib", "google_genai")
+
+
+def quiet_leaky_libraries() -> None:
+    for name in LEAKY_AT_DEBUG:
+        logging.getLogger(name).setLevel(logging.INFO)
 
 
 class RedactOAuthCallback(logging.Filter):

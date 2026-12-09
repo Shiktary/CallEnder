@@ -13,7 +13,7 @@ from app.db import create_engine
 from app.integrations.gemini import GeminiParser
 from app.integrations.google_calendar import GoogleCalendar
 from app.integrations.google_oauth import GoogleOAuth
-from app.log_redaction import RedactOAuthCallback
+from app.log_redaction import RedactOAuthCallback, quiet_leaky_libraries
 from app.parsing import EventParser
 from app.ratelimit import RateLimiter
 from app.routers import auth, drafts, health
@@ -36,6 +36,7 @@ def create_app(
     # Creating the engine does not connect; connections open on first use.
     engine = create_engine(settings.database_url.get_secret_value())
     logging.getLogger("uvicorn.access").addFilter(_redact_oauth_callback)
+    quiet_leaky_libraries()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
