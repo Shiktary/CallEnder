@@ -51,6 +51,12 @@ async def evaluate(parser: GeminiParser, case: Case) -> Outcome:
     return Outcome(case.text, [], error=f"{error} after {ATTEMPTS} attempts (quota or network)")
 
 
+def write_report(path: Path, text: str) -> None:
+    # docs/ is git-ignored, so a fresh clone does not have it.
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
 async def run() -> None:
     settings = EvalSettings(_env_file=ENV_FILE)
     key = settings.gemini_api_key.get_secret_value()
@@ -62,7 +68,7 @@ async def run() -> None:
         label = "SKIP" if outcome.error else "FAIL" if outcome.failures else "PASS"
         print(f"{label} {case.text}", flush=True)
         await asyncio.sleep(PAUSE_SECONDS)
-    REPORT.write_text(render(settings.gemini_model, outcomes))
+    write_report(REPORT, render(settings.gemini_model, outcomes))
     print(f"Report: {REPORT}")
 
 

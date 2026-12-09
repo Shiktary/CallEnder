@@ -21,3 +21,8 @@ test("forwards to the local backend when BACKEND_URL is empty", async () => {
     { source: "/api/:path*", destination: "http://localhost:8000/api/:path*" },
   ]);
 });
+
+test("builds into .next unless NEXT_DIST_DIR names another folder", () => {
+  // Read at import; the test runner does not set NEXT_DIST_DIR.
+  expect(nextConfig.distDir).toBe(".next");
+});

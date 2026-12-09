@@ -15,6 +15,10 @@
 
 # next.js
 /.next/
+/.next-e2e/
+# Playwright
+/test-results/
+/playwright-report/
 /out/
 
 # production

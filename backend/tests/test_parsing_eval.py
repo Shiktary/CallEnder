@@ -1,6 +1,7 @@
 """The checker and case list behind the live evaluation. No model is called here."""
 
 from datetime import date, time
+from pathlib import Path
 
 from app.drafts import EventDraft
 from app.parsing import ParseResult
@@ -8,7 +9,7 @@ from app.recurrence import Recurrence, Weekday
 from evals.cases import CASES, NOW, ZONE
 from evals.checks import Case, check
 from evals.report import Outcome, render
-from evals.run_parsing import PAUSE_SECONDS
+from evals.run_parsing import PAUSE_SECONDS, write_report
 
 
 def result(
@@ -103,3 +104,14 @@ def test_a_clean_report_has_no_problem_sections() -> None:
 def test_the_evaluation_stays_under_the_free_tier_request_limit() -> None:
     # The free tier allows 15 requests a minute per project; leave room for the app itself.
     assert 60 / PAUSE_SECONDS <= 12
+
+
+def test_the_report_is_written_even_where_its_folder_does_not_exist_yet(
+    tmp_path: Path,
+) -> None:
+    # docs/ is not in the repository, so a fresh clone does not have it.
+    report = tmp_path / "docs" / "parsing-evaluation.md"
+
+    write_report(report, "# Report\n")
+
+    assert report.read_text() == "# Report\n"

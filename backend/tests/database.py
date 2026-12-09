@@ -1,7 +1,7 @@
 """Test database support.
 
-Tests use their own database, named after the development one with a `_test` suffix,
-on the PostgreSQL server from Docker Compose.
+Tests use their own database, named after the development one with a `_test` suffix (the
+browser test uses `_e2e`), on the PostgreSQL server from Docker Compose.
 """
 
 from collections.abc import AsyncIterator
@@ -25,10 +25,13 @@ class ServerSettings(BaseSettings):
     postgres_db: str
 
 
-def create_test_database() -> str:
-    """Create the test database if needed and return its SQLAlchemy URL."""
+def create_test_database(suffix: str = "_test", fresh: bool = False) -> str:
+    """Create the test database if needed and return its SQLAlchemy URL.
+
+    `fresh` drops it first, for a run that must start empty.
+    """
     server = ServerSettings(_env_file=ENV_FILE)
-    name = f"{server.postgres_db}_test"
+    name = f"{server.postgres_db}{suffix}"
     password = server.postgres_password.get_secret_value()
 
     with psycopg.connect(
@@ -40,6 +43,10 @@ def create_test_database() -> str:
         autocommit=True,
         connect_timeout=5,
     ) as connection:
+        if fresh:
+            connection.execute(
+                sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name))
+            )
         exists = connection.execute("SELECT 1 FROM pg_database WHERE datname = %s", [name])
         if exists.fetchone() is None:
             connection.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
