@@ -42,6 +42,8 @@ class Settings(DatabaseSettings):
     session_secret: SecretStr = Field(min_length=32)
     token_encryption_key: SecretStr
     allowed_emails: str
+    gemini_api_key: SecretStr
+    gemini_model: str = "gemini-3.8-flash"
 
     @field_validator("app_origin")
     @classmethod

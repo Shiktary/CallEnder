@@ -10,17 +10,23 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.config import Settings, load_settings
 from app.crypto import TokenCipher
 from app.db import create_engine
+from app.integrations.gemini import GeminiParser
 from app.integrations.google_oauth import GoogleOAuth
 from app.log_redaction import RedactOAuthCallback
-from app.routers import auth, health
+from app.parsing import EventParser
+from app.ratelimit import RateLimiter
+from app.routers import auth, drafts, health
 from app.security import require_same_origin
 
 _redact_oauth_callback = RedactOAuthCallback()
+DEFAULT_PARSE_LIMIT = (10, 60)
 
 
 def create_app(
     settings: Settings | None = None,
     google_transport: httpx2.AsyncBaseTransport | None = None,
+    parser: EventParser | None = None,
+    parse_limit: tuple[int, int] | None = None,
 ) -> FastAPI:
     """Application factory. Run with `uvicorn app.main:create_app --factory`."""
     settings = settings or load_settings()
@@ -38,6 +44,11 @@ def create_app(
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
     app.state.google_oauth = GoogleOAuth(settings, transport=google_transport)
     app.state.token_cipher = TokenCipher(settings.token_encryption_key)
+    app.state.parser = parser or GeminiParser.from_api_key(
+        settings.gemini_api_key.get_secret_value(), settings.gemini_model
+    )
+    # Per user: (requests, seconds). Each parse costs a model call.
+    app.state.parse_limiter = RateLimiter(*(parse_limit or DEFAULT_PARSE_LIMIT))
     # Holds only the OAuth state while the user is at Google. Not the login session.
     app.add_middleware(
         SessionMiddleware,
@@ -50,4 +61,5 @@ def create_app(
     app.middleware("http")(require_same_origin)
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(drafts.router)
     return app

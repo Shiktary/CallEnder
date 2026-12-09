@@ -44,7 +44,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["app", "tests", "migrations"]
+files = ["app", "tests", "migrations", "evals"]
 
 [[tool.mypy.overrides]]
 # Authlib ships without type information.

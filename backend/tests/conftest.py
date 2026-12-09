@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings
 from tests.database import create_test_database, isolated_session
 from tests.fake_google import FakeGoogle
+from tests.fake_parser import FakeParser
 from tests.settings import make_settings
 from tests.signin import client_for
 
@@ -52,8 +53,13 @@ def google(settings: Settings) -> FakeGoogle:
 
 
 @pytest.fixture
+def fake_parser() -> FakeParser:
+    return FakeParser()
+
+
+@pytest.fixture
 async def client(
-    settings: Settings, google: FakeGoogle, db_session: AsyncSession
+    settings: Settings, google: FakeGoogle, db_session: AsyncSession, fake_parser: FakeParser
 ) -> AsyncIterator[httpx2.AsyncClient]:
-    async with client_for(settings, google, db_session) as client:
+    async with client_for(settings, google, db_session, fake_parser) as client:
         yield client

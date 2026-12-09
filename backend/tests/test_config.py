@@ -31,7 +31,7 @@ def test_settings_are_read_from_the_environment(monkeypatch: pytest.MonkeyPatch)
 def test_settings_are_read_from_an_env_file_with_unrelated_keys(tmp_path: Path) -> None:
     env_file = tmp_path / ".env"
     lines = [f"{name.upper()}={value}" for name, value in SETTINGS_VALUES.items()]
-    env_file.write_text("\n".join([*lines, "GEMINI_API_KEY=", "POSTGRES_USER=someone", ""]))
+    env_file.write_text("\n".join([*lines, "POSTGRES_USER=someone", ""]))
 
     settings = load_settings(env_file=env_file)
 
@@ -119,3 +119,18 @@ def test_app_origin_ignores_a_trailing_slash() -> None:
     )
 
     assert settings.app_origin == "http://localhost:3000"
+
+
+def test_the_gemini_key_is_required_and_the_model_has_a_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    set_all(monkeypatch)
+    monkeypatch.delenv("GEMINI_API_KEY")
+    with pytest.raises(ConfigurationError, match="GEMINI_API_KEY"):
+        load_settings(env_file=None)
+
+    monkeypatch.setenv("GEMINI_API_KEY", "hunter2")
+    settings = load_settings(env_file=None)
+
+    assert settings.gemini_model == "gemini-3.8-flash"
+    assert "hunter2" not in repr(settings)

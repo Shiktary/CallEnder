@@ -32,7 +32,9 @@ like "tomorrow" or "next Friday" from that moment, and give dates as YYYY-MM-DD 
 times as HH:MM on a 24-hour clock in the user's time zone.
 
 Rules:
-- If a value is not stated or cannot be worked out, leave it null. Do not guess.
+- If a value is not stated or cannot be worked out, leave it null. Do not guess. A message \
+that only names an event ("Lunch") has no date or time: leave every date and time null, and \
+never default to today, to the current time, or to a typical time such as noon.
 - If you must choose a value the user did not state (for example a 60 minute duration \
 when only a start time is given), fill it in and add a short sentence to "assumptions".
 - Add a short sentence to "warnings" for anything ambiguous or worth checking.

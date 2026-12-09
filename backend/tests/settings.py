@@ -15,6 +15,7 @@ SETTINGS_VALUES: dict[str, str] = {
     "session_secret": "test-session-secret-that-is-long-enough",
     "token_encryption_key": Fernet.generate_key().decode(),
     "allowed_emails": "tester@example.com, Second@Example.com",
+    "gemini_api_key": "test-gemini-key",
 }
 
 

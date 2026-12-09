@@ -8,13 +8,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings
 from app.db import get_session
 from app.main import create_app
+from app.parsing import EventParser
 from tests.fake_google import FakeGoogle
+from tests.fake_parser import FakeParser
 
 
 def client_for(
-    settings: Settings, google: FakeGoogle, db_session: AsyncSession
+    settings: Settings,
+    google: FakeGoogle,
+    db_session: AsyncSession,
+    parser: EventParser | None = None,
+    parse_limit: tuple[int, int] | None = None,
 ) -> httpx2.AsyncClient:
-    app = create_app(settings, google_transport=google.transport)
+    app = create_app(
+        settings,
+        google_transport=google.transport,
+        parser=parser or FakeParser(),
+        parse_limit=parse_limit,
+    )
     app.dependency_overrides[get_session] = lambda: db_session
     return httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url=settings.app_origin)
 

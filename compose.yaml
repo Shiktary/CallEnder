@@ -34,6 +34,8 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-}
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-}
       ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
