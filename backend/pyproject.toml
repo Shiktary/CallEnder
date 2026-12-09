@@ -7,6 +7,7 @@ dependencies = [
     "authlib>=1.9.11",
     "cryptography>=51.0.1",
     "fastapi>=0.165.2",
+    "google-genai>=3.8.0",
     "httpx2>=2.18.1",
     "itsdangerous>=2.2.0",
     "joserfc>=1.8.0",
