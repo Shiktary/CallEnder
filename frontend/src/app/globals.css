@@ -1,15 +1,40 @@
 @import "tailwindcss";
 
-/* A day planner: lichen-grey paper, ink, and one highlighter yellow. */
-@theme {
-  --color-paper: #eceee8;
-  --color-sheet: #f7f8f4;
-  --color-ink: #1b2420;
-  --color-slate: #55605a;
-  --color-rule: #cbd0c8;
-  --color-marker: #ffd84a;
-  --color-alert: #b3261e;
-  --color-amber: #7a4300;
+/* A day planner: lichen-grey paper, ink, and one highlighter yellow. In the dark, the same
+   planner sits under a desk lamp: deep green-grey paper, pale ink, and an ochre stroke that
+   light text stays readable on. Each token is light-dark(light, dark); color-scheme picks
+   the side. The page follows the system until the user presses the theme switch, which sets
+   data-theme on <html> (see src/lib/theme.ts). */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#eceee8, #151a17);
+  --sheet: light-dark(#f7f8f4, #1d2420);
+  --ink: light-dark(#1b2420, #e3e7df);
+  --slate: light-dark(#55605a, #a3ada6);
+  --rule: light-dark(#cbd0c8, #3a443f);
+  --marker: light-dark(#ffd84a, #6e5a14);
+  --alert: light-dark(#b3261e, #ff8f80);
+  --amber: light-dark(#7a4300, #e9b35a);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* inline: utilities use the variables above, so they change with the theme. */
+@theme inline {
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-ink: var(--ink);
+  --color-slate: var(--slate);
+  --color-rule: var(--rule);
+  --color-marker: var(--marker);
+  --color-alert: var(--alert);
+  --color-amber: var(--amber);
 }
 
 @theme inline {
@@ -17,7 +42,7 @@
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
 
@@ -25,7 +50,7 @@
 .marker {
   color: inherit;
   background-color: transparent;
-  background-image: linear-gradient(var(--color-marker), var(--color-marker));
+  background-image: linear-gradient(var(--marker), var(--marker));
   background-repeat: no-repeat;
   background-position: 0 88%;
   background-size: 100% 42%;

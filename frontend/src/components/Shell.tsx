@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 
-// The frame around every state: skip link, wordmark, an optional account area, and the page.
+import { ThemeToggle } from "@/components/ThemeToggle";
+
+// The frame around every state: skip link, wordmark, the theme switch, an optional account
+// area, and the page.
 export function Shell({
   account,
   busy = false,
@@ -44,7 +47,10 @@ export function Shell({
           </svg>
           Calendar Assistant
         </div>
-        {account}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <ThemeToggle />
+          {account}
+        </div>
       </header>
       <main
         id="main"
