@@ -1,26 +1,45 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { EventInput } from "@/components/EventInput";
 
 const created = {
   id: "11111111-1111-1111-1111-111111111111",
-  draft: { title: "Dentist", all_day: false, time_zone: "Europe/Istanbul", guests: [] },
+  draft: {
+    title: "Dentist",
+    all_day: false,
+    time_zone: "Europe/Istanbul",
+    guests: [],
+  },
   assumptions: [],
   warnings: [],
   html_link: null,
 };
 
-type Reply = { status: number; body?: unknown; headers?: Record<string, string> };
+type Reply = {
+  status: number;
+  body?: unknown;
+  headers?: Record<string, string>;
+};
 
 function serve(...replies: Reply[]) {
   const queue = [...replies];
   const fetchMock = vi.fn(async () => {
     const reply = queue.length > 1 ? queue.shift()! : queue[0];
-    return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
-      status: reply.status,
-      headers: reply.headers,
-    });
+    return new Response(
+      reply.body === undefined ? null : JSON.stringify(reply.body),
+      {
+        status: reply.status,
+        headers: reply.headers,
+      },
+    );
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -33,9 +52,14 @@ function setup() {
   return { onCreated, onSignedOut };
 }
 
-const box = () => screen.getByLabelText("Describe the event") as HTMLTextAreaElement;
-const submit = () => screen.getByRole("button", { name: /create draft|creating draft/i }) as HTMLButtonElement;
-const type = (text: string) => fireEvent.change(box(), { target: { value: text } });
+const box = () =>
+  screen.getByLabelText("Describe the event") as HTMLTextAreaElement;
+const submit = () =>
+  screen.getByRole("button", {
+    name: /create draft|creating draft/i,
+  }) as HTMLButtonElement;
+const type = (text: string) =>
+  fireEvent.change(box(), { target: { value: text } });
 
 afterEach(() => {
   cleanup();
@@ -70,7 +94,9 @@ test("submitting sends the text with the browser time zone and hands back the dr
 
 test("while waiting: busy button, read-only box, a status message, and no second request", async () => {
   let finish: (response: Response) => void = () => {};
-  const fetchMock = vi.fn(() => new Promise<Response>((resolve) => (finish = resolve)));
+  const fetchMock = vi.fn(
+    () => new Promise<Response>((resolve) => (finish = resolve)),
+  );
   vi.stubGlobal("fetch", fetchMock);
   const { onCreated } = setup();
   type("lunch tomorrow");
@@ -85,7 +111,9 @@ test("while waiting: busy button, read-only box, a status message, and no second
   expect(box().readOnly).toBe(true);
   expect(screen.getByRole("status").textContent).toMatch(/reading/i);
 
-  await act(async () => finish(new Response(JSON.stringify(created), { status: 201 })));
+  await act(async () =>
+    finish(new Response(JSON.stringify(created), { status: 201 })),
+  );
 
   await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
   expect(box().readOnly).toBe(false);
@@ -126,7 +154,9 @@ test.each([
 
   fireEvent.click(submit());
 
-  await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(message));
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toMatch(message),
+  );
   expect(box().value).toBe("lunch tomorrow");
   expect(box().readOnly).toBe(false);
   expect(submit().disabled).toBe(false);
@@ -134,13 +164,20 @@ test.each([
 });
 
 test("a network failure says the server cannot be reached", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("down"))));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Promise.reject(new TypeError("down"))),
+  );
   setup();
   type("lunch tomorrow");
 
   fireEvent.click(submit());
 
-  await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/can.t reach the server/i));
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /can.t reach the server/i,
+    ),
+  );
 });
 
 test("rate limited: says how long to wait, and keeps the text", async () => {
@@ -150,7 +187,11 @@ test("rate limited: says how long to wait, and keeps the text", async () => {
 
   fireEvent.click(submit());
 
-  await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/too many requests.*42 seconds/i));
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /too many requests.*42 seconds/i,
+    ),
+  );
   expect(box().value).toBe("lunch tomorrow");
 });
 
@@ -161,7 +202,11 @@ test("rate limited without a wait time still asks to try again later", async () 
 
   fireEvent.click(submit());
 
-  await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/too many requests.*a little while/i));
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /too many requests.*a little while/i,
+    ),
+  );
 });
 
 test("a wait of one second is worded correctly", async () => {
@@ -171,7 +216,9 @@ test("a wait of one second is worded correctly", async () => {
 
   fireEvent.click(submit());
 
-  await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/1 second\b/));
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toMatch(/1 second\b/),
+  );
 });
 
 test("an ended session is reported to the app and shows no error here", async () => {

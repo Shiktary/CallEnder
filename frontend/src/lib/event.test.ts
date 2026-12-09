@@ -46,6 +46,16 @@ test("a draft becomes form values, with times as HH:MM and missing values empty"
     timeZone: "Europe/Istanbul",
     location: "Main St 5",
     description: "Bring X-rays",
+    repeat: {
+      frequency: "weekly",
+      interval: "1",
+      weekdays: [],
+      ends: "count",
+      count: "4",
+      until: "",
+    },
+    guests: ["sam@example.com"],
+    guestInput: "",
   });
   const empty = formFromDraft({
     ...draft,
@@ -186,15 +196,19 @@ test("the fields are listed in page order for focusing the first problem", () =>
     "endDate",
     "endTime",
     "timeZone",
+    "repeatInterval",
+    "repeatWeekdays",
+    "repeatCount",
+    "repeatUntil",
     "location",
     "description",
+    "guestInput",
   ]);
 });
 
 test("the reviewed event carries the edits, trimmed, and keeps guests and the repeat rule", () => {
   const event = toReviewedEvent(
     withChanges({ title: "  Dentist  ", location: "  ", description: "" }),
-    draft,
   );
 
   expect(event).toEqual({
@@ -208,16 +222,138 @@ test("the reviewed event carries the edits, trimmed, and keeps guests and the re
     location: null,
     description: null,
     guests: ["sam@example.com"],
-    recurrence: draft.recurrence,
+    recurrence: {
+      frequency: "weekly",
+      interval: 1,
+      weekdays: [],
+      count: 4,
+      until: null,
+    },
   });
 });
 
 test("an all-day event is sent without times", () => {
-  const event = toReviewedEvent(withChanges({ allDay: true }), draft);
+  const event = toReviewedEvent(withChanges({ allDay: true }));
 
   expect(event).toMatchObject({
     all_day: true,
     start_time: null,
     end_time: null,
   });
+});
+
+const repeat = (changes: Partial<EventForm["repeat"]>): EventForm =>
+  withChanges({ repeat: { ...valid().repeat, ...changes } });
+
+test("no repeat means no repeat rule and no repeat errors", () => {
+  const form = repeat({ frequency: "none", interval: "abc", count: "0" });
+
+  expect(validateForm(form)).toEqual({});
+  expect(toReviewedEvent(form).recurrence).toBeNull();
+});
+
+test.each(["", "0", "100", "1.5", "abc", "-1", " "])(
+  "a repeat interval of %j is refused",
+  (interval) => {
+    expect(validateForm(repeat({ interval })).repeatInterval).toMatch(
+      /whole number from 1 to 99/i,
+    );
+  },
+);
+
+test.each(["1", "2", "99"])(
+  "a repeat interval of %s is accepted",
+  (interval) => {
+    expect(validateForm(repeat({ interval })).repeatInterval).toBeUndefined();
+  },
+);
+
+test.each(["", "0", "731", "2.5", "x"])(
+  "a repeat count of %j is refused",
+  (count) => {
+    expect(validateForm(repeat({ ends: "count", count })).repeatCount).toMatch(
+      /whole number from 1 to 730/i,
+    );
+  },
+);
+
+test("a repeat count of 1 and of 730 is accepted, and ignored when the repeat ends another way", () => {
+  expect(validateForm(repeat({ ends: "count", count: "1" }))).toEqual({});
+  expect(validateForm(repeat({ ends: "count", count: "730" }))).toEqual({});
+  expect(validateForm(repeat({ ends: "never", count: "0" }))).toEqual({});
+});
+
+test("a repeat that ends on a date needs a date that is not before the first event", () => {
+  expect(
+    validateForm(repeat({ ends: "until", until: "" })).repeatUntil,
+  ).toMatch(/choose the last day/i);
+  expect(
+    validateForm(repeat({ ends: "until", until: "2026-12-10" })).repeatUntil,
+  ).toMatch(/can.t end before the first event/i);
+  expect(validateForm(repeat({ ends: "until", until: "2026-12-11" }))).toEqual(
+    {},
+  );
+});
+
+test("selected weekdays must include the day of the first event", () => {
+  const wrong = validateForm(repeat({ weekdays: ["monday"] }));
+  expect(wrong.repeatWeekdays).toMatch(/Friday/);
+  expect(validateForm(repeat({ weekdays: ["monday", "friday"] }))).toEqual({});
+  expect(validateForm(repeat({ weekdays: [] }))).toEqual({});
+  // Weekdays only apply to weekly repeats.
+  expect(
+    validateForm(repeat({ frequency: "monthly", weekdays: ["monday"] })),
+  ).toEqual({});
+});
+
+test("the weekday check waits for a start date", () => {
+  expect(
+    validateForm({ ...repeat({ weekdays: ["monday"] }), startDate: "" })
+      .repeatWeekdays,
+  ).toBeUndefined();
+});
+
+test("the repeat rule sent to the server follows the form", () => {
+  const sent = (changes: Partial<EventForm["repeat"]>) =>
+    toReviewedEvent(repeat(changes)).recurrence;
+
+  expect(sent({ ends: "never" })).toEqual({
+    frequency: "weekly",
+    interval: 1,
+    weekdays: [],
+    count: null,
+    until: null,
+  });
+  expect(sent({ ends: "until", until: "2027-01-31", count: "9" })).toEqual({
+    frequency: "weekly",
+    interval: 1,
+    weekdays: [],
+    count: null,
+    until: "2027-01-31",
+  });
+  expect(sent({ interval: "2", weekdays: ["friday", "monday"] })).toEqual({
+    frequency: "weekly",
+    interval: 2,
+    weekdays: ["monday", "friday"],
+    count: 4,
+    until: null,
+  });
+  expect(sent({ frequency: "monthly", weekdays: ["monday"] })).toMatchObject({
+    frequency: "monthly",
+    weekdays: [],
+  });
+});
+
+test("an address typed in the guest box but not added blocks confirming", () => {
+  expect(
+    validateForm(withChanges({ guestInput: "lee@example.com" })).guestInput,
+  ).toMatch(/add guest/i);
+  expect(validateForm(withChanges({ guestInput: "   " }))).toEqual({});
+});
+
+test("the guests sent are the ones on the list, in order", () => {
+  expect(
+    toReviewedEvent(withChanges({ guests: ["b@example.com", "a@example.com"] }))
+      .guests,
+  ).toEqual(["b@example.com", "a@example.com"]);
 });

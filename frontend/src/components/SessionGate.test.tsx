@@ -1,4 +1,11 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { SessionGate } from "@/components/SessionGate";
@@ -7,15 +14,25 @@ type Reply = { status: number; body?: unknown };
 
 function serve(me: Reply | (() => Reply), logout: Reply = { status: 204 }) {
   const fetchMock = vi.fn(async (url: string) => {
-    const reply = url === "/api/auth/logout" ? logout : typeof me === "function" ? me() : me;
-    return new Response(reply.body ? JSON.stringify(reply.body) : null, { status: reply.status });
+    const reply =
+      url === "/api/auth/logout"
+        ? logout
+        : typeof me === "function"
+          ? me()
+          : me;
+    return new Response(reply.body ? JSON.stringify(reply.body) : null, {
+      status: reply.status,
+    });
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
 
 const signedOut: Reply = { status: 401, body: { detail: "Not signed in" } };
-const signedIn: Reply = { status: 200, body: { email: "ada@example.com", google_connected: true } };
+const signedIn: Reply = {
+  status: 200,
+  body: { email: "ada@example.com", google_connected: true },
+};
 const needsReconnect: Reply = {
   status: 200,
   body: { email: "ada@example.com", google_connected: false },
@@ -85,26 +102,45 @@ test.each([
       if (failure === null) throw new TypeError("down");
       return new Response(null, { status: failure.status });
     }
-    return new Response(JSON.stringify({ detail: "Not signed in" }), { status: 401 });
+    return new Response(JSON.stringify({ detail: "Not signed in" }), {
+      status: 401,
+    });
   });
   vi.stubGlobal("fetch", fetchMock);
 
   await open();
-  expect(screen.getByRole("alert").textContent).toMatch(/can.t reach the server/i);
+  expect(screen.getByRole("alert").textContent).toMatch(
+    /can.t reach the server/i,
+  );
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-  await waitFor(() => expect(screen.getByRole("link", { name: "Sign in with Google" })).toBeDefined());
+  await waitFor(() =>
+    expect(
+      screen.getByRole("link", { name: "Sign in with Google" }),
+    ).toBeDefined(),
+  );
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("signing out ends the session and shows the signed-out page", async () => {
-  const fetchMock = serve(() => (fetchMock.mock.calls.some(([u]) => u === "/api/auth/logout") ? signedOut : signedIn));
+  const fetchMock = serve(() =>
+    fetchMock.mock.calls.some(([u]) => u === "/api/auth/logout")
+      ? signedOut
+      : signedIn,
+  );
 
   await open();
   fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
-  await waitFor(() => expect(screen.getByRole("link", { name: "Sign in with Google" })).toBeDefined());
-  expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", expect.objectContaining({ method: "POST" }));
+  await waitFor(() =>
+    expect(
+      screen.getByRole("link", { name: "Sign in with Google" }),
+    ).toBeDefined(),
+  );
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/auth/logout",
+    expect.objectContaining({ method: "POST" }),
+  );
 });
 
 test("a failed sign out says so and keeps the user signed in", async () => {
@@ -113,7 +149,9 @@ test("a failed sign out says so and keeps the user signed in", async () => {
   await open();
   fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
-  await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/couldn.t sign out/i));
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toMatch(/couldn.t sign out/i),
+  );
   expect(screen.getByRole("button", { name: "Sign out" })).toBeDefined();
 });
 
@@ -125,7 +163,9 @@ test("a sign-in error from the redirect is explained once and removed from the a
 
   expect(screen.getByRole("alert").textContent).toMatch(/tester list/i);
   expect(window.location.search).toBe("");
-  expect(screen.getByRole("link", { name: "Sign in with Google" })).toBeDefined();
+  expect(
+    screen.getByRole("link", { name: "Sign in with Google" }),
+  ).toBeDefined();
 });
 
 test("an unknown sign-in error code still gets a plain message", async () => {
@@ -152,7 +192,9 @@ test("keyboard: a skip link comes first, and the actions are real focusable cont
   await open();
 
   const focusable = Array.from(
-    document.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), [tabindex]"),
+    document.querySelectorAll<HTMLElement>(
+      "a[href], button:not([disabled]), [tabindex]",
+    ),
   );
   expect(focusable[0].textContent).toMatch(/skip to content/i);
   expect(focusable[0].getAttribute("href")).toBe("#main");
@@ -160,7 +202,9 @@ test("keyboard: a skip link comes first, and the actions are real focusable cont
   const signOutButton = screen.getByRole("button", { name: "Sign out" });
   signOutButton.focus();
   expect(document.activeElement).toBe(signOutButton);
-  expect(focusable.every((el) => el.getAttribute("tabindex") !== "-1")).toBe(true);
+  expect(focusable.every((el) => el.getAttribute("tabindex") !== "-1")).toBe(
+    true,
+  );
 });
 
 const draft = {
@@ -185,8 +229,15 @@ const draft = {
 
 function serveParse(parse: Reply) {
   const fetchMock = vi.fn(async (url: string) => {
-    const reply = url === "/api/drafts" ? parse : url === "/api/auth/me" ? signedIn : { status: 204 };
-    return new Response(reply.body ? JSON.stringify(reply.body) : null, { status: reply.status });
+    const reply =
+      url === "/api/drafts"
+        ? parse
+        : url === "/api/auth/me"
+          ? signedIn
+          : { status: 204 };
+    return new Response(reply.body ? JSON.stringify(reply.body) : null, {
+      status: reply.status,
+    });
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -197,7 +248,9 @@ test("signed in and connected: the event box is the page", async () => {
 
   await open();
 
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/describe an event/i);
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(
+    /describe an event/i,
+  );
   expect(screen.getByLabelText("Describe the event")).toBeDefined();
 });
 
@@ -205,10 +258,14 @@ test("a created draft is shown with its assumptions and warnings", async () => {
   serveParse({ status: 201, body: draft });
 
   await open();
-  fireEvent.change(screen.getByLabelText("Describe the event"), { target: { value: "dentist" } });
+  fireEvent.change(screen.getByLabelText("Describe the event"), {
+    target: { value: "dentist" },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Create draft" }));
 
-  await waitFor(() => expect(screen.getByDisplayValue("Dentist")).toBeDefined());
+  await waitFor(() =>
+    expect(screen.getByDisplayValue("Dentist")).toBeDefined(),
+  );
   expect(screen.getByText(/Lasts 60 minutes/)).toBeDefined();
   expect(screen.getByText(/No year given/)).toBeDefined();
   expect(screen.getByText(/sam@example\.com/)).toBeDefined();
@@ -218,10 +275,16 @@ test("a parse answered with 401 sends the user back to the signed-out page", asy
   serveParse({ status: 401, body: { detail: "Not signed in" } });
 
   await open();
-  fireEvent.change(screen.getByLabelText("Describe the event"), { target: { value: "dentist" } });
+  fireEvent.change(screen.getByLabelText("Describe the event"), {
+    target: { value: "dentist" },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Create draft" }));
 
-  await waitFor(() => expect(screen.getByRole("link", { name: "Sign in with Google" })).toBeDefined());
+  await waitFor(() =>
+    expect(
+      screen.getByRole("link", { name: "Sign in with Google" }),
+    ).toBeDefined(),
+  );
   expect(screen.queryByLabelText("Describe the event")).toBeNull();
 });
 

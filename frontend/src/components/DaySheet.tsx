@@ -6,7 +6,10 @@ export function DaySheet() {
     <figure aria-label="The event made from that sentence" className="m-0">
       <div className="relative border border-rule bg-sheet">
         {HOURS.map((hour) => (
-          <div key={hour} className="h-24 border-t border-rule pl-3 pt-1 text-sm text-slate first:border-t-0">
+          <div
+            key={hour}
+            className="h-24 border-t border-rule pl-3 pt-1 text-sm text-slate first:border-t-0"
+          >
             {hour}
           </div>
         ))}

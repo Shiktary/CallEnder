@@ -1,3 +1,5 @@
+import type { RecurrenceRule } from "@/lib/recurrence";
+
 // Asking the backend to turn a description into a draft. The browser talks to /api only;
 // the backend holds the Gemini key and the Google tokens.
 
@@ -15,7 +17,7 @@ export type DraftFields = {
   location: string | null;
   description: string | null;
   guests: string[];
-  recurrence: unknown;
+  recurrence: RecurrenceRule | null;
 };
 
 export type CreatedDraft = {

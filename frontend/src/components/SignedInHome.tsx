@@ -25,8 +25,9 @@ export function SignedInHome({
           Reconnect Google Calendar
         </h1>
         <p className="mt-6 text-lg text-slate">
-          Google has stopped accepting this app&apos;s access to your calendar. While the app is in
-          testing, that happens about every 7 days. Reconnect to keep adding events.
+          Google has stopped accepting this app&apos;s access to your calendar.
+          While the app is in testing, that happens about every 7 days.
+          Reconnect to keep adding events.
         </p>
         <a href="/api/auth/login" className={`${primaryAction} mt-8`}>
           Reconnect Google
@@ -40,8 +41,8 @@ export function SignedInHome({
         Describe an event
       </h1>
       <p className="mb-10 mt-6 max-w-xl text-lg text-slate">
-        Say it the way you would to a person. You review everything before anything is added to your
-        calendar.
+        Say it the way you would to a person. You review everything before
+        anything is added to your calendar.
       </p>
       <EventInput
         onCreated={(draft) => {
@@ -51,11 +52,16 @@ export function SignedInHome({
         onSignedOut={onSignedOut}
       />
       {created !== null && (
-        <ReviewForm key={created.id} created={created} onConfirm={setReviewed} />
+        <ReviewForm
+          key={created.id}
+          created={created}
+          onConfirm={setReviewed}
+        />
       )}
       {reviewed !== null && (
         <p role="status" className="mt-6 text-lg text-slate">
-          Everything checks out. Creating the event in Google Calendar is not built yet.
+          Everything checks out. Creating the event in Google Calendar is not
+          built yet.
         </p>
       )}
     </section>

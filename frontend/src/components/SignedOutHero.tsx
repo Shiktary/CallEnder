@@ -11,11 +11,17 @@ export function SignedOutHero() {
         <p className="mt-6 text-4xl font-extrabold leading-[1.1] tracking-tight [overflow-wrap:anywhere] sm:text-5xl lg:text-6xl">
           <span className="sr-only">Example: </span>
           Lunch with <mark className="marker">sam@example.com</mark>{" "}
-          <mark className="marker" style={{ "--marker-delay": "0.55s" } as React.CSSProperties}>
+          <mark
+            className="marker"
+            style={{ "--marker-delay": "0.55s" } as React.CSSProperties}
+          >
             next Friday at 1pm
           </mark>{" "}
           at{" "}
-          <mark className="marker" style={{ "--marker-delay": "0.85s" } as React.CSSProperties}>
+          <mark
+            className="marker"
+            style={{ "--marker-delay": "0.85s" } as React.CSSProperties}
+          >
             Cafe Nero
           </mark>
         </p>
@@ -24,8 +30,9 @@ export function SignedOutHero() {
             Sign in with Google
           </a>
           <p className="mt-4 max-w-md text-base text-slate">
-            Google will ask to let this app add events to your calendar. Nothing is added until you
-            confirm it here. Only invited testers can sign in.
+            Google will ask to let this app add events to your calendar. Nothing
+            is added until you confirm it here. Only invited testers can sign
+            in.
           </p>
         </div>
       </div>

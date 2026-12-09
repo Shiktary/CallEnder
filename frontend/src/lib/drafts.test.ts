@@ -1,6 +1,12 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { browserTimeZone, createDraft, DraftError, MAX_TEXT_LENGTH, textLength } from "@/lib/drafts";
+import {
+  browserTimeZone,
+  createDraft,
+  DraftError,
+  MAX_TEXT_LENGTH,
+  textLength,
+} from "@/lib/drafts";
 
 const created = {
   id: "11111111-1111-1111-1111-111111111111",
@@ -22,9 +28,17 @@ const created = {
   html_link: null,
 };
 
-function respond(status: number, body?: unknown, headers?: Record<string, string>) {
+function respond(
+  status: number,
+  body?: unknown,
+  headers?: Record<string, string>,
+) {
   const fetchMock = vi.fn(
-    async () => new Response(body === undefined ? null : JSON.stringify(body), { status, headers }),
+    async () =>
+      new Response(body === undefined ? null : JSON.stringify(body), {
+        status,
+        headers,
+      }),
   );
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -48,10 +62,15 @@ test("the text and the time zone are posted as JSON and the draft comes back", a
   const result = await createDraft("dentist friday 2pm", "Europe/Istanbul");
 
   expect(result).toEqual(created);
-  const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+  const [url, init] = fetchMock.mock.calls[0] as unknown as [
+    string,
+    RequestInit,
+  ];
   expect(url).toBe("/api/drafts");
   expect(init.method).toBe("POST");
-  expect(new Headers(init.headers).get("content-type")).toBe("application/json");
+  expect(new Headers(init.headers).get("content-type")).toBe(
+    "application/json",
+  );
   expect(JSON.parse(init.body as string)).toEqual({
     text: "dentist friday 2pm",
     time_zone: "Europe/Istanbul",
@@ -80,14 +99,24 @@ test("a 429 carries how long to wait", async () => {
   expect(error.retryAfter).toBe(42);
 });
 
-test.each([[undefined], ["soon"], ["-3"], ["0"]])("a 429 with Retry-After %s has no wait time", async (value) => {
-  respond(429, {}, value === undefined ? undefined : { "Retry-After": value });
+test.each([[undefined], ["soon"], ["-3"], ["0"]])(
+  "a 429 with Retry-After %s has no wait time",
+  async (value) => {
+    respond(
+      429,
+      {},
+      value === undefined ? undefined : { "Retry-After": value },
+    );
 
-  expect((await failure()).retryAfter).toBeUndefined();
-});
+    expect((await failure()).retryAfter).toBeUndefined();
+  },
+);
 
 test("a network failure is its own error", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("down"))));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Promise.reject(new TypeError("down"))),
+  );
 
   expect((await failure()).kind).toBe("network");
 });
@@ -102,7 +131,9 @@ test.each([[{ id: 3 }], [{ id: "x", draft: null }], [null]])(
 );
 
 test("the browser time zone is an IANA name", () => {
-  expect(browserTimeZone()).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  expect(browserTimeZone()).toBe(
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
 });
 
 test("length counts characters the way the server does, ignoring outer spaces", () => {

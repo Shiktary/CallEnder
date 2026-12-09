@@ -20,15 +20,37 @@ export function Shell({
       </a>
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 min-h-[4.75rem] border-b border-rule py-3">
         <div className="flex items-center gap-3 text-lg font-semibold tracking-tight">
-          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
-            <path d="M2 6h18M2 11h18M2 16h18" stroke="currentColor" strokeWidth="1.5" opacity=".35" />
-            <rect x="6" y="8.5" width="14" height="5.5" rx="1.5" fill="currentColor" />
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 22 22"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M2 6h18M2 11h18M2 16h18"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              opacity=".35"
+            />
+            <rect
+              x="6"
+              y="8.5"
+              width="14"
+              height="5.5"
+              rx="1.5"
+              fill="currentColor"
+            />
           </svg>
           Calendar Assistant
         </div>
         {account}
       </header>
-      <main id="main" aria-busy={busy} className="flex-1 py-10 sm:py-14 lg:py-20">
+      <main
+        id="main"
+        aria-busy={busy}
+        className="flex-1 py-10 sm:py-14 lg:py-20"
+      >
         {children}
       </main>
     </div>

@@ -13,7 +13,8 @@ import {
   type CreatedDraft,
 } from "@/lib/drafts";
 
-type Status = { kind: "idle" } | { kind: "loading" } | { kind: "error"; error: DraftError };
+type Status =
+  { kind: "idle" } | { kind: "loading" } | { kind: "error"; error: DraftError };
 
 // Show a running count once the text is close to the limit.
 const COUNT_FROM = Math.floor(MAX_TEXT_LENGTH * 0.9);
@@ -73,7 +74,11 @@ export function EventInput({
         setStatus({ kind: "idle" });
         onSignedOut();
       } else {
-        setStatus({ kind: "error", error: error instanceof DraftError ? error : new DraftError("unknown") });
+        setStatus({
+          kind: "error",
+          error:
+            error instanceof DraftError ? error : new DraftError("unknown"),
+        });
       }
     } finally {
       inFlight.current = false;
@@ -122,11 +127,13 @@ export function EventInput({
       </div>
       {over > 0 && (
         <Notice className="mt-4">
-          The description is {plural(over, "character")} over the {MAX_TEXT_LENGTH}-character limit.
-          Shorten it to continue.
+          The description is {plural(over, "character")} over the{" "}
+          {MAX_TEXT_LENGTH}-character limit. Shorten it to continue.
         </Notice>
       )}
-      {status.kind === "error" && <Notice className="mt-4">{describe(status.error)}</Notice>}
+      {status.kind === "error" && (
+        <Notice className="mt-4">{describe(status.error)}</Notice>
+      )}
       <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
         <button
           type="submit"

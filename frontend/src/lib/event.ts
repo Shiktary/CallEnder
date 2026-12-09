@@ -3,10 +3,27 @@
 // and tells the user what to fix.
 
 import type { DraftFields } from "@/lib/drafts";
+import {
+  weekdayOf,
+  dayName,
+  WEEKDAYS,
+  type Frequency,
+  type RecurrenceRule,
+  type Weekday,
+} from "@/lib/recurrence";
 
 export const MAX_TITLE = 300;
 export const MAX_LOCATION = 500;
 export const MAX_DESCRIPTION = 8000;
+
+export type RepeatForm = {
+  frequency: "none" | Frequency;
+  interval: string; // typed by the user, so text until validated
+  weekdays: Weekday[];
+  ends: "never" | "count" | "until";
+  count: string;
+  until: string;
+};
 
 export type EventForm = {
   title: string;
@@ -18,22 +35,31 @@ export type EventForm = {
   timeZone: string;
   location: string;
   description: string;
+  repeat: RepeatForm;
+  guests: string[];
+  // An address typed but not yet added to the list.
+  guestInput: string;
 };
 
-export type FieldKey = Exclude<keyof EventForm, "allDay">;
+export type FieldKey = (typeof FIELD_ORDER)[number];
 export type FormErrors = Partial<Record<FieldKey, string>>;
 
 // The order the fields appear on the page, so the first problem can be focused.
-export const FIELD_ORDER: FieldKey[] = [
+export const FIELD_ORDER = [
   "title",
   "startDate",
   "startTime",
   "endDate",
   "endTime",
   "timeZone",
+  "repeatInterval",
+  "repeatWeekdays",
+  "repeatCount",
+  "repeatUntil",
   "location",
   "description",
-];
+  "guestInput",
+] as const;
 
 // What the confirm endpoint takes. Guests and the repeat rule pass through untouched here.
 export type ReviewedEvent = {
@@ -47,7 +73,7 @@ export type ReviewedEvent = {
   location: string | null;
   description: string | null;
   guests: string[];
-  recurrence: unknown;
+  recurrence: RecurrenceRule | null;
 };
 
 export function formFromDraft(draft: DraftFields): EventForm {
@@ -63,6 +89,31 @@ export function formFromDraft(draft: DraftFields): EventForm {
     timeZone: draft.time_zone,
     location: draft.location ?? "",
     description: draft.description ?? "",
+    repeat: repeatFromRule(draft.recurrence),
+    guests: draft.guests,
+    guestInput: "",
+  };
+}
+
+function repeatFromRule(rule: RecurrenceRule | null): RepeatForm {
+  if (rule === null) {
+    return {
+      frequency: "none",
+      interval: "1",
+      weekdays: [],
+      ends: "never",
+      count: "10",
+      until: "",
+    };
+  }
+  return {
+    frequency: rule.frequency,
+    interval: String(rule.interval),
+    weekdays: rule.weekdays,
+    ends:
+      rule.count !== null ? "count" : rule.until !== null ? "until" : "never",
+    count: rule.count === null ? "10" : String(rule.count),
+    until: rule.until ?? "",
   };
 }
 
@@ -110,6 +161,11 @@ export function validateForm(form: EventForm): FormErrors {
   if (!isKnownTimeZone(form.timeZone)) {
     errors.timeZone = "Choose a valid time zone, such as Europe/Istanbul.";
   }
+  Object.assign(errors, validateRepeat(form));
+  if (form.guestInput.trim() !== "") {
+    errors.guestInput =
+      "Press Add guest to include this address, or clear the box.";
+  }
   if (characters(form.location.trim()) > MAX_LOCATION) {
     errors.location = `Shorten the location to ${MAX_LOCATION} characters or fewer.`;
   }
@@ -119,11 +175,56 @@ export function validateForm(form: EventForm): FormErrors {
   return errors;
 }
 
+const isWholeNumber = (text: string, min: number, max: number) =>
+  /^\d+$/.test(text) && Number(text) >= min && Number(text) <= max;
+
+function validateRepeat(form: EventForm): FormErrors {
+  const repeat = form.repeat;
+  const errors: FormErrors = {};
+  if (repeat.frequency === "none") return errors;
+  if (!isWholeNumber(repeat.interval, 1, 99)) {
+    errors.repeatInterval = "Enter a whole number from 1 to 99.";
+  }
+  if (repeat.ends === "count" && !isWholeNumber(repeat.count, 1, 730)) {
+    errors.repeatCount = "Enter a whole number from 1 to 730.";
+  }
+  if (repeat.ends === "until") {
+    if (repeat.until === "") errors.repeatUntil = "Choose the last day.";
+    else if (form.startDate !== "" && repeat.until < form.startDate) {
+      errors.repeatUntil = "The repeat can't end before the first event.";
+    }
+  }
+  // Google counts the first event even if its day is not in the list, so the server insists.
+  if (
+    repeat.frequency === "weekly" &&
+    repeat.weekdays.length > 0 &&
+    form.startDate !== ""
+  ) {
+    const first = weekdayOf(form.startDate);
+    if (!repeat.weekdays.includes(first)) {
+      errors.repeatWeekdays = `The first event is on a ${dayName(first)}, so ${dayName(first)} must be selected. Select it or change the start date.`;
+    }
+  }
+  return errors;
+}
+
+// The rule for a repeat that has no errors, or null when the event does not repeat.
+export function ruleFromRepeat(repeat: RepeatForm): RecurrenceRule | null {
+  if (repeat.frequency === "none") return null;
+  return {
+    frequency: repeat.frequency,
+    interval: Number(repeat.interval),
+    weekdays:
+      repeat.frequency === "weekly"
+        ? WEEKDAYS.filter((day) => repeat.weekdays.includes(day))
+        : [],
+    count: repeat.ends === "count" ? Number(repeat.count) : null,
+    until: repeat.ends === "until" ? repeat.until : null,
+  };
+}
+
 // Call only with a form that has no errors.
-export function toReviewedEvent(
-  form: EventForm,
-  draft: DraftFields,
-): ReviewedEvent {
+export function toReviewedEvent(form: EventForm): ReviewedEvent {
   const text = (value: string) => (value.trim() === "" ? null : value.trim());
   return {
     title: form.title.trim(),
@@ -135,7 +236,7 @@ export function toReviewedEvent(
     time_zone: form.timeZone,
     location: text(form.location),
     description: text(form.description),
-    guests: draft.guests,
-    recurrence: draft.recurrence,
+    guests: form.guests,
+    recurrence: ruleFromRepeat(form.repeat),
   };
 }

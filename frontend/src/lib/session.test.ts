@@ -3,7 +3,9 @@ import { afterEach, expect, test, vi } from "vitest";
 import { authErrorMessage, loadSession, signOut } from "@/lib/session";
 
 function respond(status: number, body?: unknown) {
-  const fetchMock = vi.fn(async () => new Response(body ? JSON.stringify(body) : null, { status }));
+  const fetchMock = vi.fn(
+    async () => new Response(body ? JSON.stringify(body) : null, { status }),
+  );
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -14,7 +16,10 @@ test("a 401 from /api/auth/me means signed out", async () => {
   const fetchMock = respond(401, { detail: "Not signed in" });
 
   expect(await loadSession()).toEqual({ status: "signed-out" });
-  expect(fetchMock).toHaveBeenCalledWith("/api/auth/me", expect.objectContaining({ cache: "no-store" }));
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/auth/me",
+    expect.objectContaining({ cache: "no-store" }),
+  );
 });
 
 test("a signed-in answer gives the email and the Google connection state", async () => {
@@ -30,7 +35,14 @@ test("a signed-in answer gives the email and the Google connection state", async
 test.each([
   ["a server error", () => respond(500)],
   ["an answer of the wrong shape", () => respond(200, { email: 3 })],
-  ["a network failure", () => vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("down"))))],
+  [
+    "a network failure",
+    () =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => Promise.reject(new TypeError("down"))),
+      ),
+  ],
 ])("%s is an error, not a signed-out state", async (_name, arrange) => {
   arrange();
 
@@ -42,7 +54,10 @@ test("sign out posts to the logout endpoint", async () => {
 
   await signOut();
 
-  expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", expect.objectContaining({ method: "POST" }));
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/auth/logout",
+    expect.objectContaining({ method: "POST" }),
+  );
 });
 
 test("a failed sign out throws", async () => {
