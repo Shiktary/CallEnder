@@ -105,6 +105,26 @@ class GoogleCalendar:
             return _parse_created(response)
         raise _map_error(response)
 
+    async def get_event(self, access_token: str, event_id: str) -> CalendarEvent:
+        """An event this app created earlier. A deleted (cancelled) one counts as rejected,
+        so a user's deletion is never silently undone or reported as success."""
+        try:
+            async with httpx2.AsyncClient(
+                transport=self._transport, timeout=TIMEOUT_SECONDS
+            ) as client:
+                response = await client.get(
+                    f"{EVENTS_URL}/{event_id}",
+                    headers={"Authorization": f"Bearer {access_token}"},
+                )
+        except httpx2.HTTPError:
+            raise CalendarUnavailableError("Google Calendar could not be reached") from None
+        if response.status_code != 200:
+            raise _map_error(response)
+        found = _parse_created(response)
+        if _status(response) == "cancelled":
+            raise CalendarRejectedError("The event was deleted in Google Calendar")
+        return found
+
 
 def _parse_created(response: httpx2.Response) -> CalendarEvent:
     try:
@@ -113,6 +133,14 @@ def _parse_created(response: httpx2.Response) -> CalendarEvent:
     except (ValueError, KeyError, TypeError):
         # The event exists but we cannot link to it; a retry will report that it exists.
         raise CalendarUnavailableError("Google Calendar gave an unusable answer") from None
+
+
+def _status(response: httpx2.Response) -> str | None:
+    try:
+        status = response.json()["status"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return status if isinstance(status, str) else None
 
 
 def _map_error(response: httpx2.Response) -> CalendarError:

@@ -21,8 +21,14 @@ async def save_draft(db: AsyncSession, user: User, result: ParseResult) -> Saved
     return saved
 
 
-async def find_draft(db: AsyncSession, user: User, draft_id: uuid.UUID) -> SavedDraft | None:
-    """The user's own draft, or None, whether it is missing or someone else's."""
-    return await db.scalar(
-        select(SavedDraft).where(SavedDraft.id == draft_id, SavedDraft.user_id == user.id)
-    )
+async def find_draft(
+    db: AsyncSession, user: User, draft_id: uuid.UUID, *, lock: bool = False
+) -> SavedDraft | None:
+    """The user's own draft, or None, whether it is missing or someone else's.
+
+    With `lock`, other requests for the same draft wait until this transaction ends.
+    """
+    query = select(SavedDraft).where(SavedDraft.id == draft_id, SavedDraft.user_id == user.id)
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    return await db.scalar(query)

@@ -1,12 +1,17 @@
-import { render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 
 import Home from "@/app/page";
 
-test("home page names the application", () => {
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+test("home page names the application while the session loads", () => {
+  vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+
   render(<Home />);
 
-  expect(
-    screen.getByRole("heading", { level: 1, name: "Google Calendar Assistant" }),
-  ).toBeDefined();
+  expect(screen.getByText("Calendar Assistant")).toBeDefined();
 });

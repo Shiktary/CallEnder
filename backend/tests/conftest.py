@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
 from tests.database import create_test_database, isolated_session
+from tests.fake_calendar import FakeCalendar
 from tests.fake_google import FakeGoogle
 from tests.fake_parser import FakeParser
 from tests.settings import make_settings
@@ -58,8 +59,19 @@ def fake_parser() -> FakeParser:
 
 
 @pytest.fixture
+def fake_calendar() -> FakeCalendar:
+    return FakeCalendar()
+
+
+@pytest.fixture
 async def client(
-    settings: Settings, google: FakeGoogle, db_session: AsyncSession, fake_parser: FakeParser
+    settings: Settings,
+    google: FakeGoogle,
+    db_session: AsyncSession,
+    fake_parser: FakeParser,
+    fake_calendar: FakeCalendar,
 ) -> AsyncIterator[httpx2.AsyncClient]:
-    async with client_for(settings, google, db_session, fake_parser) as client:
+    async with client_for(
+        settings, google, db_session, fake_parser, calendar=fake_calendar
+    ) as client:
         yield client

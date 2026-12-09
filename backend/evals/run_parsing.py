@@ -23,7 +23,8 @@ from evals.checks import Case, check
 from evals.report import Outcome, render
 
 REPORT = Path(__file__).resolve().parents[2] / "docs" / "parsing-evaluation.md"
-PAUSE_SECONDS = 2.0
+# The free tier allows 15 requests a minute for the whole project: 5 s is 12 a minute.
+PAUSE_SECONDS = 5.0
 # The API's per-minute quota resets within a minute, so wait that long before retrying.
 RETRY_WAIT_SECONDS = 65.0
 ATTEMPTS = 3

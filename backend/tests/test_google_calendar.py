@@ -239,3 +239,41 @@ async def test_errors_never_contain_the_token_or_the_event_text() -> None:
     message = f"{raised.value!s}{raised.value!r}"
     assert "secret" not in message
     assert raised.value.__cause__ is None
+
+
+async def test_get_event_returns_an_existing_event() -> None:
+    recorder = Recorder()
+
+    found = await recorder.calendar().get_event("access-token", EVENT_ID)
+
+    (request,) = recorder.requests
+    assert found == CalendarEvent(EVENT_ID, "https://calendar.example/event?eid=abc")
+    assert request.method == "GET"
+    assert request.url.path == f"/calendar/v3/calendars/primary/events/{EVENT_ID}"
+    assert request.headers["authorization"] == "Bearer access-token"
+
+
+@pytest.mark.parametrize(
+    ("response", "expected"),
+    [
+        (
+            httpx2.Response(200, json={"id": EVENT_ID, "htmlLink": "x", "status": "cancelled"}),
+            CalendarRejectedError,
+        ),
+        (google_error(404, "notFound"), CalendarRejectedError),
+        (google_error(410, "deleted"), CalendarRejectedError),
+        (google_error(401, "authError"), CalendarAccessError),
+        (google_error(503, "backendError"), CalendarUnavailableError),
+        (httpx2.Response(200, text="not json"), CalendarUnavailableError),
+    ],
+)
+async def test_get_event_errors_are_mapped(
+    response: httpx2.Response, expected: type[Exception]
+) -> None:
+    with pytest.raises(expected):
+        await Recorder(response).calendar().get_event("t", EVENT_ID)
+
+
+async def test_get_event_network_failure_is_a_retryable_error() -> None:
+    with pytest.raises(CalendarUnavailableError):
+        await Recorder(httpx2.ConnectError("down")).calendar().get_event("t", EVENT_ID)

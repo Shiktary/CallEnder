@@ -222,3 +222,16 @@ async def test_reading_a_draft_requires_sign_in(client: httpx2.AsyncClient) -> N
     response = await client.get(f"/api/drafts/{uuid.uuid4()}")
 
     assert response.status_code == 401
+
+
+async def test_the_default_limit_keeps_a_few_users_under_the_models_per_minute_quota(
+    settings: Any, google: FakeGoogle, db_session: AsyncSession, fake_parser: FakeParser
+) -> None:
+    # Free-tier Gemini allows 15 requests a minute for the whole project. Two testers at
+    # 5 each stay at 10; the limit must not creep back up unnoticed.
+    async with client_for(settings, google, db_session, fake_parser) as client:
+        await sign_in(client, google)
+
+        statuses = [(await create(client)).status_code for _ in range(6)]
+
+    assert statuses == [201] * 5 + [429]

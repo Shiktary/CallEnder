@@ -11,6 +11,7 @@ from app.config import Settings, load_settings
 from app.crypto import TokenCipher
 from app.db import create_engine
 from app.integrations.gemini import GeminiParser
+from app.integrations.google_calendar import GoogleCalendar
 from app.integrations.google_oauth import GoogleOAuth
 from app.log_redaction import RedactOAuthCallback
 from app.parsing import EventParser
@@ -19,7 +20,8 @@ from app.routers import auth, drafts, health
 from app.security import require_same_origin
 
 _redact_oauth_callback = RedactOAuthCallback()
-DEFAULT_PARSE_LIMIT = (10, 60)
+# Free-tier Gemini allows 15 requests a minute for the whole project, so each tester gets 5.
+DEFAULT_PARSE_LIMIT = (5, 60)
 
 
 def create_app(
@@ -27,6 +29,7 @@ def create_app(
     google_transport: httpx2.AsyncBaseTransport | None = None,
     parser: EventParser | None = None,
     parse_limit: tuple[int, int] | None = None,
+    calendar_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     """Application factory. Run with `uvicorn app.main:create_app --factory`."""
     settings = settings or load_settings()
@@ -42,6 +45,8 @@ def create_app(
     app = FastAPI(title="Google Calendar Assistant", lifespan=lifespan)
     app.state.settings = settings
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    app.state.engine = engine
+    app.state.calendar = GoogleCalendar(transport=calendar_transport)
     app.state.google_oauth = GoogleOAuth(settings, transport=google_transport)
     app.state.token_cipher = TokenCipher(settings.token_encryption_key)
     app.state.parser = parser or GeminiParser.from_api_key(

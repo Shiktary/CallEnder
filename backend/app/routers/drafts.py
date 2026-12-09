@@ -1,6 +1,7 @@
-"""Turning a message into a draft, and reading a draft back.
+"""Turning a message into a draft, reading it back, and confirming it.
 
-Nothing here writes to the calendar. Never log the message, the draft or the parser's errors.
+Only the confirm endpoint writes to the calendar. Never log the message, the draft, a token
+or an error's cause.
 """
 
 import uuid
@@ -12,13 +13,23 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.crypto import TokenCipher
 from app.db import get_session
-from app.drafts import TIME_ZONES, EventDraft
+from app.drafts import TIME_ZONES, EventDraft, ValidEvent
+from app.integrations.google_calendar import (
+    CalendarAccessError,
+    CalendarRejectedError,
+    CalendarUnavailableError,
+    GoogleCalendar,
+)
+from app.integrations.google_oauth import GoogleOAuth, GoogleUnavailableError
 from app.models import SavedDraft
 from app.parsing import EventParser, ParserResponseError, ParserUnavailableError
 from app.ratelimit import RateLimiter
 from app.security import CurrentUser
+from app.services.confirm import confirm_draft
 from app.services.drafts import find_draft, save_draft
+from app.services.google_connection import ReconnectRequiredError
 
 MAX_TEXT_LENGTH = 2000
 
@@ -45,6 +56,8 @@ class DraftOut(BaseModel):
     draft: EventDraft
     assumptions: list[str]
     warnings: list[str]
+    # Set once the event exists in Google Calendar.
+    html_link: str | None = None
 
     @classmethod
     def of(cls, saved: SavedDraft) -> "DraftOut":
@@ -53,7 +66,16 @@ class DraftOut(BaseModel):
             draft=EventDraft.model_validate(saved.draft),
             assumptions=saved.assumptions,
             warnings=saved.warnings,
+            html_link=saved.html_link,
         )
+
+
+class Confirmed(BaseModel):
+    id: uuid.UUID
+    draft: EventDraft
+    html_link: str
+    # Everyone Google was asked to send an invitation to.
+    invited: list[str]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -96,3 +118,41 @@ async def get_draft(
     if saved is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Draft not found")
     return DraftOut.of(saved)
+
+
+@router.post("/{draft_id}/confirm")
+async def confirm(
+    draft_id: uuid.UUID,
+    event: ValidEvent,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_session)],
+) -> Confirmed:
+    """Create the event from the user's reviewed version of the draft."""
+    state = request.app.state
+    google: GoogleOAuth = state.google_oauth
+    cipher: TokenCipher = state.token_cipher
+    calendar: GoogleCalendar = state.calendar
+    try:
+        saved = await confirm_draft(db, user, draft_id, event, google, cipher, calendar)
+    except (ReconnectRequiredError, CalendarAccessError):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            {"code": "reconnect_required", "message": "Reconnect Google Calendar and try again."},
+        ) from None
+    except (GoogleUnavailableError, CalendarUnavailableError):
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Google Calendar is unavailable. Your edits are kept; try again.",
+        ) from None
+    except CalendarRejectedError:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY, "Google Calendar did not accept the event."
+        ) from None
+    if saved is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Draft not found")
+    confirmed = EventDraft.model_validate(saved.draft)
+    assert saved.html_link is not None
+    return Confirmed(
+        id=saved.id, draft=confirmed, html_link=saved.html_link, invited=confirmed.guests
+    )

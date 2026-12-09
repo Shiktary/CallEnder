@@ -54,7 +54,8 @@ class GoogleCredential(Base):
 class SavedDraft(Base):
     """What the parser made from one message, for its owner to review and confirm.
 
-    The original message is not kept. `draft` is an `EventDraft` as JSON.
+    The original message is not kept. `draft` is an `EventDraft` as JSON, replaced by the
+    confirmed event when the user confirms.
     """
 
     __tablename__ = "event_drafts"
@@ -66,4 +67,7 @@ class SavedDraft(Base):
     draft: Mapped[dict[str, Any]] = mapped_column(JSONB)
     assumptions: Mapped[list[str]] = mapped_column(JSONB)
     warnings: Mapped[list[str]] = mapped_column(JSONB)
+    # Set together when the event is created. Until then the draft can still be edited.
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    html_link: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

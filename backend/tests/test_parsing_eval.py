@@ -8,6 +8,7 @@ from app.recurrence import Recurrence, Weekday
 from evals.cases import CASES, NOW, ZONE
 from evals.checks import Case, check
 from evals.report import Outcome, render
+from evals.run_parsing import PAUSE_SECONDS
 
 
 def result(
@@ -97,3 +98,8 @@ def test_a_clean_report_has_no_problem_sections() -> None:
 
     assert "1 passed, 0 failed, 0 not evaluated" in report
     assert "## Failures" not in report and "## Not evaluated" not in report
+
+
+def test_the_evaluation_stays_under_the_free_tier_request_limit() -> None:
+    # The free tier allows 15 requests a minute per project; leave room for the app itself.
+    assert 60 / PAUSE_SECONDS <= 12
