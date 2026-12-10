@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, func, select
@@ -83,6 +84,11 @@ async def find_session_user(db: AsyncSession, token: str) -> User | None:
 
 async def end_session(db: AsyncSession, token: str) -> None:
     await db.execute(delete(UserSession).where(UserSession.token_hash == hash_session_token(token)))
+    await db.commit()
+
+
+async def end_all_sessions(db: AsyncSession, user_id: uuid.UUID) -> None:
+    await db.execute(delete(UserSession).where(UserSession.user_id == user_id))
     await db.commit()
 
 
