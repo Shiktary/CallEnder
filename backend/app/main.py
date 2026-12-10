@@ -22,6 +22,10 @@ from app.security import require_same_origin
 _redact_oauth_callback = RedactOAuthCallback()
 # Free-tier Gemini allows 15 requests a minute for the whole project, so each tester gets 5.
 DEFAULT_PARSE_LIMIT = (5, 60)
+# FastAPI reads a body before checking the session, so its size is capped first.
+# The largest valid confirm body is about 119 KB (every text field at its maximum,
+# JSON-escaped as surrogate pairs; see tests/test_body_limit.py); a bigger body gets 413.
+MAX_BODY_BYTES = 256 * 1024
 
 
 def create_app(
@@ -43,7 +47,9 @@ def create_app(
         yield
         await engine.dispose()
 
-    app = FastAPI(title="Google Calendar Assistant", lifespan=lifespan)
+    app = FastAPI(
+        title="Google Calendar Assistant", lifespan=lifespan, max_body_size=MAX_BODY_BYTES
+    )
     app.state.settings = settings
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
     app.state.engine = engine
