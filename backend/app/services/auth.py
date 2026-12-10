@@ -11,10 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crypto import TokenCipher
 from app.integrations.google_oauth import CALENDAR_SCOPE, GoogleGrant, SignInError
-from app.models import GoogleCredential, User, UserSession
+from app.models import GoogleCredential, SavedDraft, User, UserSession
 
 # Matches how long Google's authorization lasts while the OAuth app is in Testing.
 SESSION_LIFETIME = timedelta(days=7)
+# Drafts hold event text. The frontend never reads one back by ID and signing in reloads
+# the page, so no session can still use a draft older than a session lasts.
+DRAFT_RETENTION = SESSION_LIFETIME
 
 
 def hash_session_token(token: str) -> str:
@@ -58,6 +61,8 @@ async def sign_in(
         )
     )
 
+    await _delete_old_data(db)
+
     token = secrets.token_urlsafe(32)
     db.add(
         UserSession(
@@ -68,6 +73,17 @@ async def sign_in(
     )
     await db.commit()
     return token
+
+
+async def _delete_old_data(db: AsyncSession) -> None:
+    """Delete every user's expired sessions and drafts past DRAFT_RETENTION.
+
+    Run on each sign-in, which anyone using the app does at least weekly (sessions and
+    Google's Testing-status consent last 7 days), so no scheduler is needed. If nobody
+    signs in, nothing is deleted.
+    """
+    await db.execute(delete(UserSession).where(UserSession.expires_at <= func.now()))
+    await db.execute(delete(SavedDraft).where(SavedDraft.created_at < func.now() - DRAFT_RETENTION))
 
 
 async def find_session_user(db: AsyncSession, token: str) -> User | None:

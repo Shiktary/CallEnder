@@ -28,7 +28,7 @@ from app.parsing import EventParser, ParserResponseError, ParserUnavailableError
 from app.ratelimit import RateLimiter
 from app.security import CurrentUser
 from app.services.confirm import confirm_draft
-from app.services.drafts import find_draft, save_draft
+from app.services.drafts import DraftBusyError, find_draft, save_draft
 from app.services.google_connection import ReconnectRequiredError
 
 MAX_TEXT_LENGTH = 2000
@@ -135,6 +135,14 @@ async def confirm(
     calendar: GoogleCalendar = state.calendar
     try:
         saved = await confirm_draft(db, user, draft_id, event, google, cipher, calendar)
+    except DraftBusyError:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            {
+                "code": "confirm_in_progress",
+                "message": "This event is already being added. Check again in a moment.",
+            },
+        ) from None
     except (ReconnectRequiredError, CalendarAccessError):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,

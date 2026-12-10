@@ -76,6 +76,12 @@ test.each([
   ],
   [403, { detail: "Origin not allowed" }, "unknown"],
   [404, { detail: "Draft not found" }, "not-found"],
+  [
+    409,
+    { detail: { code: "confirm_in_progress", message: "Being added" } },
+    "in-progress",
+  ],
+  [409, { detail: "Conflict" }, "unknown"],
   [502, { detail: "Google Calendar did not accept the event." }, "rejected"],
   [503, { detail: "Google Calendar is unavailable." }, "unavailable"],
   [500, undefined, "unknown"],

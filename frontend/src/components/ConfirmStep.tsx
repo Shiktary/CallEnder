@@ -72,6 +72,8 @@ function problemFor(error: ConfirmError): ReactNode {
       return "Google Calendar did not accept the event. Go back to editing, check the details and try again.";
     case "not-found":
       return "This draft no longer exists. Describe the event again to start a new one.";
+    case "in-progress":
+      return "This event is already being added. Check again in a moment.";
     case "network":
       return "The app could not be reached. Check your connection and try again.";
     case "reconnect":

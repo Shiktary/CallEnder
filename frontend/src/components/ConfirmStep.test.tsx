@@ -214,6 +214,10 @@ test.each([
   [{ status: 503 }, /Google Calendar is not responding/],
   [{ status: 502 }, /Google Calendar did not accept/],
   [{ status: 404 }, /draft no longer exists/],
+  [
+    { status: 409, body: { detail: { code: "confirm_in_progress" } } },
+    /already being added/,
+  ],
   [{ status: 500 }, /went wrong/],
 ] as const)(
   "a failure (%o) is explained, and the edits are still there",
@@ -236,6 +240,24 @@ test.each([
 
 test("a temporary failure can be retried from the summary", async () => {
   const fetchMock = serve([], { status: 503 }, confirmedWith([]));
+
+  await reachConfirmStep();
+  add();
+  await screen.findByRole("alert");
+  add();
+
+  await screen.findByRole("link", { name: "Open in Google Calendar" });
+  expect(confirmCalls(fetchMock)).toHaveLength(2);
+});
+
+test("an add already under way can be checked again for its result", async () => {
+  // The server answers 409 while another request is adding this draft; asking again
+  // afterwards returns the event that request created.
+  const fetchMock = serve(
+    [],
+    { status: 409, body: { detail: { code: "confirm_in_progress" } } },
+    confirmedWith([]),
+  );
 
   await reachConfirmStep();
   add();

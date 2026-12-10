@@ -15,6 +15,7 @@ export type ConfirmErrorKind =
   | "signed-out" // the session ended
   | "reconnect" // Google no longer accepts the app's access
   | "not-found" // the draft is gone or belongs to someone else
+  | "in-progress" // another request is adding this draft: ask again shortly
   | "invalid" // the server refused the event: see reasons
   | "rejected" // Google refused the event
   | "unavailable" // Google is down or busy: try again
@@ -50,9 +51,15 @@ export async function confirmDraft(
     case 401:
       throw new ConfirmError("signed-out");
     case 403:
-      throw new ConfirmError(isReconnect(body) ? "reconnect" : "unknown");
+      throw new ConfirmError(
+        hasCode(body, "reconnect_required") ? "reconnect" : "unknown",
+      );
     case 404:
       throw new ConfirmError("not-found");
+    case 409:
+      throw new ConfirmError(
+        hasCode(body, "confirm_in_progress") ? "in-progress" : "unknown",
+      );
     case 422:
       throw new ConfirmError("invalid", reasonsOf(body));
     case 502:
@@ -78,13 +85,14 @@ function detailOf(body: unknown): unknown {
     : undefined;
 }
 
-function isReconnect(body: unknown): boolean {
+// The backend's errors that need their own handling carry {detail: {code, message}}.
+function hasCode(body: unknown, code: string): boolean {
   const detail = detailOf(body);
   return (
     typeof detail === "object" &&
     detail !== null &&
     "code" in detail &&
-    detail.code === "reconnect_required"
+    detail.code === code
   );
 }
 

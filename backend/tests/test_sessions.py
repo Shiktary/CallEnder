@@ -143,3 +143,62 @@ async def test_the_origin_check_covers_every_state_changing_request(
     )
 
     assert response.status_code == 403
+
+
+async def test_logout_all_ends_every_session_of_the_user(
+    client: httpx2.AsyncClient, google: FakeGoogle
+) -> None:
+    await sign_in(client, google)
+    other_browser = client.cookies["ca_session"]
+    client.cookies.clear()
+    await sign_in(client, google)
+    this_browser = client.cookies["ca_session"]
+
+    response = await client.post("/api/auth/logout-all", headers=SAME_ORIGIN)
+
+    assert response.status_code == 204
+    assert "ca_session" not in client.cookies
+    assert (await me_with_token(client, this_browser)).status_code == 401
+    assert (await me_with_token(client, other_browser)).status_code == 401
+
+
+async def test_logout_all_leaves_other_users_signed_in(
+    client: httpx2.AsyncClient, google: FakeGoogle, db_session: AsyncSession
+) -> None:
+    await sign_in(client, google)
+    someone_else = client.cookies["ca_session"]
+    client.cookies.clear()
+    google.sub, google.email = "google-456", "second@example.com"
+    await sign_in(client, google)
+
+    await client.post("/api/auth/logout-all", headers=SAME_ORIGIN)
+
+    assert (await me_with_token(client, someone_else)).status_code == 200
+    assert await session_count(db_session) == 1
+
+
+async def test_logout_all_keeps_the_google_connection(
+    client: httpx2.AsyncClient, google: FakeGoogle, db_session: AsyncSession
+) -> None:
+    await sign_in(client, google)
+
+    await client.post("/api/auth/logout-all", headers=SAME_ORIGIN)
+
+    assert await db_session.scalar(select(func.count()).select_from(GoogleCredential)) == 1
+
+
+async def test_logout_all_needs_a_session(client: httpx2.AsyncClient) -> None:
+    response = await client.post("/api/auth/logout-all", headers=SAME_ORIGIN)
+
+    assert response.status_code == 401
+
+
+async def test_logout_all_from_another_origin_is_forbidden(
+    client: httpx2.AsyncClient, google: FakeGoogle, db_session: AsyncSession
+) -> None:
+    await sign_in(client, google)
+
+    response = await client.post("/api/auth/logout-all", headers={"Origin": "https://evil.example"})
+
+    assert response.status_code == 403
+    assert await session_count(db_session) == 1

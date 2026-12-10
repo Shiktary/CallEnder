@@ -11,6 +11,7 @@ import {
   authErrorMessage,
   loadSession,
   signOut,
+  signOutEverywhere,
   type Session,
 } from "@/lib/session";
 
@@ -22,6 +23,8 @@ export function SessionGate() {
   const [view, setView] = useState<View>({ kind: "loading" });
   const [authError, setAuthError] = useState<string | null>(null);
   const [signOutFailed, setSignOutFailed] = useState(false);
+  const [everywhereFailed, setEverywhereFailed] = useState(false);
+  const [signedOutEverywhere, setSignedOutEverywhere] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -55,6 +58,17 @@ export function SessionGate() {
     }
   }
 
+  async function handleSignOutEverywhere() {
+    setEverywhereFailed(false);
+    try {
+      const outcome = await signOutEverywhere();
+      setSignedOutEverywhere(outcome === "everywhere");
+      setView({ kind: "ready", session: { status: "signed-out" } });
+    } catch {
+      setEverywhereFailed(true);
+    }
+  }
+
   async function retry() {
     setView({ kind: "loading" });
     await load();
@@ -64,9 +78,21 @@ export function SessionGate() {
   const account =
     session?.status === "signed-in" ? (
       <div className="flex min-w-0 items-center gap-4">
-        <span className="min-w-0 truncate text-base text-slate">
-          {session.email}
-        </span>
+        {/* The everyday action is the button; ending every browser's session is the rarer
+            one, so it sits under the address as text, adding no width to the header. */}
+        {/* gap-1.5: room for the 3px focus ring and its 3px offset below the address. */}
+        <div className="flex min-w-0 flex-col items-start gap-1.5">
+          <span className="max-w-full truncate text-base text-slate">
+            {session.email}
+          </span>
+          <button
+            type="button"
+            onClick={handleSignOutEverywhere}
+            className="rounded-sm text-sm font-semibold underline underline-offset-2 hover:text-slate"
+          >
+            Sign out everywhere
+          </button>
+        </div>
         <button type="button" onClick={handleSignOut} className={quietAction}>
           Sign out
         </button>
@@ -77,6 +103,14 @@ export function SessionGate() {
     <Shell account={account} busy={view.kind === "loading"}>
       {authError !== null && <Notice>{authError}</Notice>}
       {signOutFailed && <Notice>Couldn&apos;t sign out. Try again.</Notice>}
+      {everywhereFailed && (
+        <Notice>Couldn&apos;t sign out everywhere. Try again.</Notice>
+      )}
+      {signedOutEverywhere && session?.status === "signed-out" && (
+        <p role="status" className="mb-8 text-base text-slate">
+          You&apos;re signed out in every browser.
+        </p>
+      )}
       {view.kind === "loading" && (
         <p role="status" className="text-lg text-slate">
           Checking your session…

@@ -14,7 +14,13 @@ from app.db import get_session
 from app.integrations.google_oauth import GoogleOAuth, GoogleUnavailableError, SignInError
 from app.security import SESSION_COOKIE, CurrentUser
 from app.services import google_connection
-from app.services.auth import SESSION_LIFETIME, end_session, is_google_connected, sign_in
+from app.services.auth import (
+    SESSION_LIFETIME,
+    end_all_sessions,
+    end_session,
+    is_google_connected,
+    sign_in,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth")
@@ -76,7 +82,19 @@ async def logout(
     """End this browser's session. Succeeds even if it had already ended."""
     if token:
         await end_session(db, token)
-    settings: Settings = request.app.state.settings
+    return _signed_out(request.app.state.settings)
+
+
+@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
+async def logout_all(
+    request: Request, user: CurrentUser, db: Annotated[AsyncSession, Depends(get_session)]
+) -> Response:
+    """End every session of this user, in every browser. The Google connection stays."""
+    await end_all_sessions(db, user.id)
+    return _signed_out(request.app.state.settings)
+
+
+def _signed_out(settings: Settings) -> Response:
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     response.delete_cookie(
         SESSION_COOKIE, httponly=True, samesite="lax", secure=settings.secure_cookies

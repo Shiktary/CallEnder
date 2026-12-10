@@ -12,12 +12,18 @@ import { SessionGate } from "@/components/SessionGate";
 
 type Reply = { status: number; body?: unknown };
 
-function serve(me: Reply | (() => Reply), logout: Reply = { status: 204 }) {
+function serve(
+  me: Reply | (() => Reply),
+  logout: Reply = { status: 204 },
+  logoutAll: Reply = { status: 204 },
+) {
   const fetchMock = vi.fn(async (url: string) => {
     const reply =
       url === "/api/auth/logout"
         ? logout
-        : typeof me === "function"
+        : url === "/api/auth/logout-all"
+          ? logoutAll
+          : typeof me === "function"
           ? me()
           : me;
     return new Response(reply.body ? JSON.stringify(reply.body) : null, {
@@ -155,6 +161,55 @@ test("a failed sign out says so and keeps the user signed in", async () => {
   expect(screen.getByRole("button", { name: "Sign out" })).toBeDefined();
 });
 
+test("signing out everywhere ends every session and says so", async () => {
+  const fetchMock = serve(signedIn);
+
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+
+  await waitFor(() =>
+    expect(
+      screen.getByRole("link", { name: "Sign in with Google" }),
+    ).toBeDefined(),
+  );
+  expect(screen.getByRole("status").textContent).toBe(
+    "You're signed out in every browser.",
+  );
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/auth/logout-all",
+    expect.objectContaining({ method: "POST" }),
+  );
+});
+
+test("signing out everywhere after the session ended does not claim the others ended", async () => {
+  serve(signedIn, { status: 204 }, signedOut);
+
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+
+  await waitFor(() =>
+    expect(
+      screen.getByRole("link", { name: "Sign in with Google" }),
+    ).toBeDefined(),
+  );
+  expect(screen.queryByText(/every browser/)).toBeNull();
+});
+
+test("a failed sign out everywhere says so and keeps the user signed in", async () => {
+  serve(signedIn, { status: 204 }, { status: 500 });
+
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Couldn't sign out everywhere. Try again.",
+    ),
+  );
+  expect(screen.getByRole("button", { name: "Sign out everywhere" })).toBeDefined();
+});
+
 test("a sign-in error from the redirect is explained once and removed from the address", async () => {
   window.history.replaceState(null, "", "/?auth_error=not_allowed");
   serve(signedOut);
@@ -202,6 +257,11 @@ test("keyboard: a skip link comes first, and the actions are real focusable cont
   const signOutButton = screen.getByRole("button", { name: "Sign out" });
   signOutButton.focus();
   expect(document.activeElement).toBe(signOutButton);
+  const everywhere = screen.getByRole("button", { name: "Sign out everywhere" });
+  expect(focusable).toContain(everywhere);
+  expect(everywhere.getAttribute("type")).toBe("button");
+  everywhere.focus();
+  expect(document.activeElement).toBe(everywhere);
   expect(focusable.every((el) => el.getAttribute("tabindex") !== "-1")).toBe(
     true,
   );

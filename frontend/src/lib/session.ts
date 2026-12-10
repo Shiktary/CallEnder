@@ -42,3 +42,13 @@ const AUTH_ERRORS: Record<string, string> = {
 export function authErrorMessage(reason: string): string {
   return Object.hasOwn(AUTH_ERRORS, reason) ? AUTH_ERRORS[reason] : AUTH_ERRORS.sign_in_failed;
 }
+
+// Ends every session of this user, in every browser. On 401 this browser's session had
+// already ended, so the server could not tell whose sessions to end: the user is signed
+// out here, but the other browsers were not touched.
+export async function signOutEverywhere(): Promise<"everywhere" | "already-signed-out"> {
+  const response = await fetch("/api/auth/logout-all", { method: "POST" });
+  if (response.status === 204) return "everywhere";
+  if (response.status === 401) return "already-signed-out";
+  throw new Error(`Sign out everywhere failed with status ${response.status}`);
+}

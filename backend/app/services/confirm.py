@@ -1,9 +1,9 @@
 """Confirming a draft: the only place a calendar event is created.
 
-The draft row stays locked from the first check to the commit, so repeated or concurrent
-confirms wait their turn and then find the stored result. The event ID comes from the
-draft, so even a lost response is safe to retry: Google answers "already exists" and we
-read back the event the first attempt created.
+The draft row stays locked from the first check to the commit. A confirm that arrives
+while another holds the lock gets DraftBusyError at once (not a wait); a later one finds
+the stored result. The event ID comes from the draft, so even a lost response is safe to
+retry: Google answers "already exists" and we read back the event the first attempt created.
 """
 
 import uuid
@@ -35,8 +35,9 @@ async def confirm_draft(
 ) -> SavedDraft | None:
     """The confirmed draft, or None if it is not this user's.
 
-    Raises ReconnectRequiredError, GoogleUnavailableError or a CalendarError; the draft is
-    then unchanged and can be confirmed again. A repeat confirm of a confirmed draft returns
+    Raises DraftBusyError while another request is confirming the same draft, and
+    ReconnectRequiredError, GoogleUnavailableError or a CalendarError; the draft is then
+    unchanged and can be confirmed again. A repeat confirm of a confirmed draft returns
     it as it is, whatever `event` says: the calendar already has the first version.
     """
     saved = await find_draft(db, user, draft_id, lock=True)

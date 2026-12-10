@@ -2,11 +2,17 @@
 
 import uuid
 
+from psycopg.errors import LockNotAvailable
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import SavedDraft, User
 from app.parsing import ParseResult
+
+
+class DraftBusyError(Exception):
+    """Another request holds the draft's lock: it is being confirmed right now."""
 
 
 async def save_draft(db: AsyncSession, user: User, result: ParseResult) -> SavedDraft:
@@ -26,9 +32,19 @@ async def find_draft(
 ) -> SavedDraft | None:
     """The user's own draft, or None, whether it is missing or someone else's.
 
-    With `lock`, other requests for the same draft wait until this transaction ends.
+    With `lock`, the draft is locked until this transaction ends. If another request
+    holds that lock, DraftBusyError is raised at once instead of waiting, so waiting
+    requests do not each hold a database connection. Only the user's own rows are
+    locked, so another user's draft is None whether it is locked or not.
     """
     query = select(SavedDraft).where(SavedDraft.id == draft_id, SavedDraft.user_id == user.id)
-    if lock:
-        query = query.with_for_update().execution_options(populate_existing=True)
-    return await db.scalar(query)
+    if not lock:
+        return await db.scalar(query)
+    query = query.with_for_update(nowait=True).execution_options(populate_existing=True)
+    try:
+        return await db.scalar(query)
+    except OperationalError as error:
+        if not isinstance(error.orig, LockNotAvailable):
+            raise
+        await db.rollback()  # the failed statement left the transaction aborted
+        raise DraftBusyError from None

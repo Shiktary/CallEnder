@@ -167,4 +167,6 @@ cd frontend && npm run lint && npm run typecheck
 
 - **Weekly reconnect.** While the Google app is in Testing status, Google ends the calendar access 7 days after consent. The app then shows **Reconnect Google**.
 - **Parsing limit.** Each user can create 5 drafts a minute, to stay under the Gemini free tier's limit of 15 requests a minute. The count is kept in memory, so it resets when the backend restarts.
-- **Local only.** The setup assumes `http://localhost:3000`. Serving it elsewhere needs HTTPS, a new redirect URI and a matching `APP_ORIGIN`.
+- **Drafts are kept for 7 days.** A draft holds the event's title, description, place and guests. Each sign-in deletes every user's drafts older than 7 days, confirmed or not, and every expired session. If nobody signs in, nothing is deleted. Your typed message itself is never stored.
+- **Removing a tester.** Delete their address from `ALLOWED_EMAILS` in `.env`, then run `docker compose up -d backend` (a plain `restart` keeps the old value). Their sessions end on their next request. The app keeps their Google connection until Google expires it, within 7 days while the app is in Testing; they can also remove the app's access in their Google account.
+- **Local only.** The setup assumes `http://localhost:3000`, and the Docker images run development servers. Serving it elsewhere needs production builds, HTTPS (and then HSTS), a new redirect URI and a matching `APP_ORIGIN`.

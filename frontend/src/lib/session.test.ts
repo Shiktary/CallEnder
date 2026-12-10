@@ -1,6 +1,11 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { authErrorMessage, loadSession, signOut } from "@/lib/session";
+import {
+  authErrorMessage,
+  loadSession,
+  signOut,
+  signOutEverywhere,
+} from "@/lib/session";
 
 function respond(status: number, body?: unknown) {
   const fetchMock = vi.fn(
@@ -64,6 +69,31 @@ test("a failed sign out throws", async () => {
   respond(500);
 
   await expect(signOut()).rejects.toThrow();
+});
+
+test("signing out everywhere posts to the logout-all endpoint", async () => {
+  const fetchMock = respond(204);
+
+  await expect(signOutEverywhere()).resolves.toBe("everywhere");
+
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/auth/logout-all",
+    expect.objectContaining({ method: "POST" }),
+  );
+});
+
+test("signing out everywhere without a session cannot end the other browsers", async () => {
+  // 401: this browser's session had already ended, so the server could not tell whose
+  // sessions to end. The user is signed out here, but nothing else was done.
+  respond(401);
+
+  await expect(signOutEverywhere()).resolves.toBe("already-signed-out");
+});
+
+test("a failed sign out everywhere throws", async () => {
+  respond(500);
+
+  await expect(signOutEverywhere()).rejects.toThrow();
 });
 
 test.each([

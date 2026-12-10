@@ -3,6 +3,7 @@ import json
 import logging
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import date, time
 from typing import Any
 
@@ -160,10 +161,69 @@ async def test_concurrent_confirms_create_one_event(
 
     responses = await asyncio.gather(*(confirm(committed_client, draft_id) for _ in range(4)))
 
-    assert [response.status_code for response in responses] == [200] * 4
-    assert len({response.json()["html_link"] for response in responses}) == 1
+    # One request creates the event; the others are told it is under way instead of
+    # waiting for it while each holds a database connection.
+    assert sorted(response.status_code for response in responses) == [200, 409, 409, 409]
+    busy = [response.json() for response in responses if response.status_code == 409]
+    assert all(body["detail"]["code"] == "confirm_in_progress" for body in busy)
     assert len(fake_calendar.insert_requests) == 1
     assert len(fake_calendar.events) == 1
+    (created,) = [response for response in responses if response.status_code == 200]
+    retry = await confirm(committed_client, draft_id)
+    assert retry.status_code == 200
+    assert retry.json()["html_link"] == created.json()["html_link"]
+
+
+@asynccontextmanager
+async def row_locked_elsewhere(database_url: str, draft_id: str) -> AsyncIterator[None]:
+    """Another transaction holds the draft's row lock, as a confirm in progress does."""
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    async with engine.connect() as connection, connection.begin():
+        await connection.execute(
+            select(SavedDraft.id).where(SavedDraft.id == uuid.UUID(draft_id)).with_for_update()
+        )
+        yield
+    await engine.dispose()
+
+
+async def test_a_confirm_does_not_wait_for_a_draft_that_is_being_confirmed(
+    committed_client: httpx2.AsyncClient,
+    google: FakeGoogle,
+    fake_calendar: FakeCalendar,
+    database_url: str,
+) -> None:
+    await sign_in(committed_client, google)
+    draft_id = await new_draft(committed_client)
+
+    async with row_locked_elsewhere(database_url, draft_id):
+        # Waiting on the lock would never end while it is held here: time out instead.
+        response = await asyncio.wait_for(confirm(committed_client, draft_id), timeout=5)
+
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == "confirm_in_progress"
+        assert fake_calendar.insert_requests == []
+
+    after = await confirm(committed_client, draft_id)
+    assert after.status_code == 200
+    assert len(fake_calendar.events) == 1
+
+
+async def test_another_users_draft_being_confirmed_is_still_not_found(
+    committed_client: httpx2.AsyncClient,
+    google: FakeGoogle,
+    database_url: str,
+) -> None:
+    # The lock must not reveal that a draft exists: only the owner's rows are locked.
+    await sign_in(committed_client, google)
+    draft_id = await new_draft(committed_client)
+    committed_client.cookies.clear()
+    google.sub, google.email = "google-456", "second@example.com"
+    await sign_in(committed_client, google)
+
+    async with row_locked_elsewhere(database_url, draft_id):
+        response = await asyncio.wait_for(confirm(committed_client, draft_id), timeout=5)
+
+    assert response.status_code == 404
 
 
 async def test_a_lost_response_is_recovered_on_retry_without_a_second_event(
