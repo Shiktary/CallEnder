@@ -17,7 +17,7 @@ from app.log_redaction import RedactOAuthCallback, quiet_leaky_libraries
 from app.parsing import EventParser
 from app.ratelimit import RateLimiter
 from app.routers import auth, drafts, health
-from app.security import require_same_origin
+from app.security import add_security_headers, require_same_origin
 
 _redact_oauth_callback = RedactOAuthCallback()
 # Free-tier Gemini allows 15 requests a minute for the whole project, so each tester gets 5.
@@ -76,6 +76,8 @@ def create_app(
         https_only=settings.secure_cookies,
     )
     app.middleware("http")(require_same_origin)
+    # Added last, so it runs outside the Origin check and also covers its 403.
+    app.middleware("http")(add_security_headers)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(drafts.router)

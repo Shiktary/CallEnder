@@ -18,6 +18,28 @@ SESSION_COOKIE = "ca_session"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
+# The same headers as frontend/next.config.ts: Next.js does not add those to responses
+# its /api rewrite fetches from here. Starlette makes 413 (body limit) and unhandled 500
+# responses outside the app's middleware, so those two go without them.
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+    ),
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
+
+
+async def add_security_headers(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Middleware: add SECURITY_HEADERS to every response the app makes."""
+    response = await call_next(request)
+    response.headers.update(SECURITY_HEADERS)
+    return response
+
+
 async def require_same_origin(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
