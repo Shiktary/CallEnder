@@ -129,6 +129,8 @@ Open **http://localhost:3000** (use `localhost`, not `127.0.0.1`, or Google reje
 4. **Confirm event** shows a summary with everyone who will get an invitation. **Add to Google Calendar** creates the event; **Back to editing** changes nothing.
 5. The result links to the event in Google Calendar.
 
+The page follows your system's light or dark setting. The **Dark mode** button in the header switches it, and the app remembers your choice in this browser.
+
 ## Tests
 
 Automated tests never call the real Google or Gemini APIs.
@@ -141,12 +143,12 @@ cd backend && uv sync && uv run pytest
 # Frontend
 cd frontend && npm ci && npm test
 
-# Browser test, from sign-in to a created event, with Google and Gemini faked.
+# Browser tests: sign-in to a created event, with Google and Gemini faked, and dark mode.
 # First time only: npx playwright install --no-shell chromium
 cd frontend && npm run test:e2e
 ```
 
-The browser test starts PostgreSQL, a test backend on port 8100 and a production build of the frontend on port 3100, and recreates its own `<POSTGRES_DB>_e2e` database.
+The browser tests start PostgreSQL, a test backend on port 8100 and a production build of the frontend on port 3100, and recreate their own `<POSTGRES_DB>_e2e` database.
 
 An optional live check runs about 20 sample sentences against the real Gemini model and writes `docs/parsing-evaluation.md`. It uses your API key and quota (it pauses between calls to stay under the free tier's per-minute limit):
 
