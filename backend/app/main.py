@@ -48,7 +48,12 @@ def create_app(
         await engine.dispose()
 
     app = FastAPI(
-        title="Google Calendar Assistant", lifespan=lifespan, max_body_size=MAX_BODY_BYTES
+        title="Google Calendar Assistant",
+        lifespan=lifespan,
+        max_body_size=MAX_BODY_BYTES,
+        # No /openapi.json, which also turns off /docs and /redoc (FastAPI serves them
+        # only with a schema): nothing uses them, and they describe every endpoint.
+        openapi_url=None,
     )
     app.state.settings = settings
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
