@@ -107,7 +107,9 @@ class GoogleCalendar:
 
     async def get_event(self, access_token: str, event_id: str) -> CalendarEvent:
         """An event this app created earlier. A deleted (cancelled) one counts as rejected,
-        so a user's deletion is never silently undone or reported as success."""
+        so a user's deletion is never silently undone or reported as success. So does one
+        the user does not organize: a copy of someone else's event with the same ID, such
+        as an invitation, is not the event we were asked to create."""
         try:
             async with httpx2.AsyncClient(
                 transport=self._transport, timeout=TIMEOUT_SECONDS
@@ -123,6 +125,8 @@ class GoogleCalendar:
         found = _parse_created(response)
         if _status(response) == "cancelled":
             raise CalendarRejectedError("The event was deleted in Google Calendar")
+        if not _organized_by_user(response):
+            raise CalendarRejectedError("An event with this ID belongs to someone else")
         return found
 
 
@@ -141,6 +145,15 @@ def _status(response: httpx2.Response) -> str | None:
     except (ValueError, KeyError, TypeError):
         return None
     return status if isinstance(status, str) else None
+
+
+def _organized_by_user(response: httpx2.Response) -> bool:
+    # organizer.self: "Whether the organizer corresponds to the calendar on which this
+    # copy of the event appears." Google's default is False, so missing counts as no.
+    try:
+        return response.json()["organizer"]["self"] is True
+    except (ValueError, KeyError, TypeError):
+        return False
 
 
 def _map_error(response: httpx2.Response) -> CalendarError:

@@ -55,10 +55,17 @@ class FakeCalendar:
         return httpx2.Response(200, json=self.resource(event_id))
 
     def resource(self, event_id: str) -> dict[str, Any]:
+        stored = self.events[event_id]
+        # The user organizes what they insert. A test stores `"organizer_self": False`
+        # for a copy of someone else's event that the user was invited to.
         return {
             "id": event_id,
-            "status": self.events[event_id]["status"],
+            "status": stored["status"],
             "htmlLink": f"https://calendar.example/event/{event_id}",
+            "organizer": {
+                "email": "organizer@example.com",
+                "self": stored.get("organizer_self", True),
+            },
         }
 
 

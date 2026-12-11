@@ -324,6 +324,22 @@ async def test_an_event_deleted_in_google_after_a_lost_response_is_not_recreated
     assert len(fake_calendar.events) == 1
 
 
+async def test_someone_elses_event_with_the_drafts_id_is_not_taken_as_ours(
+    signed_in: httpx2.AsyncClient, fake_calendar: FakeCalendar, db_session: AsyncSession
+) -> None:
+    # An invitation to an event someone else made with this ID, already in the calendar.
+    draft_id = await new_draft(signed_in)
+    event_id = event_id_for(uuid.UUID(draft_id))
+    fake_calendar.events[event_id] = {"status": "confirmed", "organizer_self": False}
+
+    response = await confirm(signed_in, draft_id)
+
+    assert response.status_code == 502
+    saved = await stored(db_session, draft_id)
+    assert saved.html_link is None and saved.confirmed_at is None
+    assert fake_calendar.events[event_id]["organizer_self"] is False
+
+
 async def test_another_users_draft_cannot_be_confirmed(
     signed_in: httpx2.AsyncClient,
     google: FakeGoogle,

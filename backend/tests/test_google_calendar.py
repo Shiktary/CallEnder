@@ -152,7 +152,12 @@ class Recorder:
 
     def __init__(self, response: httpx2.Response | Exception | None = None) -> None:
         self.response = response or httpx2.Response(
-            200, json={"id": EVENT_ID, "htmlLink": "https://calendar.example/event?eid=abc"}
+            200,
+            json={
+                "id": EVENT_ID,
+                "htmlLink": "https://calendar.example/event?eid=abc",
+                "organizer": {"email": "me@example.com", "self": True},
+            },
         )
         self.requests: list[httpx2.Request] = []
 
@@ -271,6 +276,26 @@ async def test_get_event_errors_are_mapped(
     response: httpx2.Response, expected: type[Exception]
 ) -> None:
     with pytest.raises(expected):
+        await Recorder(response).calendar().get_event("t", EVENT_ID)
+
+
+@pytest.mark.parametrize(
+    "organizer",
+    [
+        {"organizer": {"email": "someone@example.com", "self": False}},
+        {"organizer": {"email": "someone@example.com"}},  # Google's default for self is False
+        {"organizer": {"email": "someone@example.com", "self": "true"}},
+        {},
+    ],
+    ids=["someone-else", "self-missing", "self-not-a-boolean", "no-organizer"],
+)
+async def test_get_event_rejects_an_event_the_user_does_not_organize(
+    organizer: dict[str, Any],
+) -> None:
+    """Someone else's event the user was invited to must not pass as the one we created."""
+    response = httpx2.Response(200, json={"id": EVENT_ID, "htmlLink": "x", **organizer})
+
+    with pytest.raises(CalendarRejectedError):
         await Recorder(response).calendar().get_event("t", EVENT_ID)
 
 
