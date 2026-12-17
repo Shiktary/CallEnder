@@ -11,7 +11,7 @@ const schibsted = Schibsted_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "Google Calendar Assistant",
+  title: "CallEnder",
   description: "Turn a plain-English description into a calendar event.",
 };
 
