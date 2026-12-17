@@ -13,5 +13,5 @@ test("home page names the application while the session loads", () => {
 
   render(<Home />);
 
-  expect(screen.getByText("Calendar Assistant")).toBeDefined();
+  expect(screen.getByText("CallEnder")).toBeDefined();
 });

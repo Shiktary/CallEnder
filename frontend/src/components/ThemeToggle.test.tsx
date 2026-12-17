@@ -1,4 +1,10 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -10,11 +16,15 @@ function system(initial: "light" | "dark") {
   const listeners = new Set<() => void>();
   const query = {
     matches: initial === "dark",
-    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+    addEventListener: (_: string, listener: () => void) =>
+      listeners.add(listener),
     removeEventListener: (_: string, listener: () => void) =>
       listeners.delete(listener),
   };
-  vi.stubGlobal("matchMedia", vi.fn(() => query));
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => query),
+  );
   return (theme: "light" | "dark") =>
     act(() => {
       query.matches = theme === "dark";
@@ -102,4 +112,20 @@ test("it is a real button element, so the keyboard reaches it", () => {
 
   expect(document.activeElement).toBe(toggle());
   expect(toggle().getAttribute("type")).toBe("button");
+});
+
+test("it shows a sun in the light theme and a moon in the dark one, with no visible text", () => {
+  system("light");
+  render(<ThemeToggle />);
+
+  expect(toggle().querySelector("[data-icon]")?.getAttribute("data-icon")).toBe(
+    "sun",
+  );
+  expect(toggle().textContent).toBe("");
+
+  fireEvent.click(toggle());
+
+  expect(toggle().querySelector("[data-icon]")?.getAttribute("data-icon")).toBe(
+    "moon",
+  );
 });

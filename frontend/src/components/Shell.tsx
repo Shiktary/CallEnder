@@ -45,7 +45,7 @@ export function Shell({
               fill="currentColor"
             />
           </svg>
-          Calendar Assistant
+          CallEnder
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <ThemeToggle />
