@@ -21,7 +21,7 @@ export function Shell({
       >
         Skip to content
       </a>
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 min-h-[4.75rem] border-b border-rule py-3">
+      <header className="select-none flex flex-wrap items-center justify-between gap-x-6 gap-y-3 min-h-[4.75rem] border-b border-rule py-3">
         <div className="flex items-center gap-3 text-lg font-semibold tracking-tight">
           <svg
             width="22"
