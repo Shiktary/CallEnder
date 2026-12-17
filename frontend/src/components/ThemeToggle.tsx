@@ -2,7 +2,6 @@
 
 import { useSyncExternalStore } from "react";
 
-import { quietAction } from "@/components/buttons";
 import {
   chooseTheme,
   currentTheme,
@@ -24,7 +23,9 @@ function subscribe(onChange: () => void): () => void {
 // The server cannot know the theme; the browser corrects this right after loading.
 const onServer = (): Theme => "light";
 
-// One button: on means dark. It follows the system until pressed, then remembers.
+// A small switch: on means dark. It follows the system until pressed, then remembers.
+// Muted on purpose: a slate label and a track that only turns solid ink when on. The thumb
+// slides (motion-safe, so it jumps for people who ask for less motion).
 export function ThemeToggle() {
   const theme = useSyncExternalStore(subscribe, currentTheme, onServer);
   const dark = theme === "dark";
@@ -32,14 +33,19 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      aria-pressed={dark}
+      role="switch"
+      aria-checked={dark}
       onClick={() => chooseTheme(dark ? "light" : "dark")}
-      className={`${quietAction} inline-flex items-center gap-2 ${dark ? "bg-ink text-paper hover:bg-slate" : ""}`}
+      className="group inline-flex items-center gap-2 rounded-full py-1 text-sm text-slate hover:text-ink"
     >
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor" />
-      </svg>
+      <span
+        aria-hidden="true"
+        className={`relative inline-block h-4 w-7 rounded-full border border-ink/60 transition-colors duration-200 motion-reduce:transition-none ${dark ? "bg-ink" : "bg-transparent"}`}
+      >
+        <span
+          className={`absolute left-px top-px h-3 w-3 rounded-full transition-all duration-200 motion-reduce:transition-none ${dark ? "translate-x-3 bg-paper" : "translate-x-0 bg-ink/70"}`}
+        />
+      </span>
       Dark mode
     </button>
   );

@@ -58,7 +58,7 @@ test.describe("framing", () => {
     expect(blocked).not.toContain("net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS");
     expect(frame?.url()).not.toBe(`${APP_URL}/`);
     await expect(
-      page.frameLocator("iframe").getByRole("button", { name: "Dark mode" }),
+      page.frameLocator("iframe").getByRole("switch", { name: "Dark mode" }),
     ).toHaveCount(0);
   });
 });

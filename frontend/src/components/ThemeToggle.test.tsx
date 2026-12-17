@@ -22,7 +22,7 @@ function system(initial: "light" | "dark") {
     });
 }
 
-const toggle = () => screen.getByRole("button", { name: "Dark mode" });
+const toggle = () => screen.getByRole("switch", { name: "Dark mode" });
 
 beforeEach(() => {
   localStorage.clear();
@@ -38,7 +38,7 @@ test("the switch starts on when the system is dark", () => {
 
   render(<ThemeToggle />);
 
-  expect(toggle().getAttribute("aria-pressed")).toBe("true");
+  expect(toggle().getAttribute("aria-checked")).toBe("true");
 });
 
 test("the switch starts off when the system is light", () => {
@@ -46,7 +46,7 @@ test("the switch starts off when the system is light", () => {
 
   render(<ThemeToggle />);
 
-  expect(toggle().getAttribute("aria-pressed")).toBe("false");
+  expect(toggle().getAttribute("aria-checked")).toBe("false");
 });
 
 test("pressing it switches the page to dark and back, remembering each choice", () => {
@@ -55,13 +55,13 @@ test("pressing it switches the page to dark and back, remembering each choice", 
 
   fireEvent.click(toggle());
 
-  expect(toggle().getAttribute("aria-pressed")).toBe("true");
+  expect(toggle().getAttribute("aria-checked")).toBe("true");
   expect(root.dataset.theme).toBe("dark");
   expect(localStorage.getItem("theme")).toBe("dark");
 
   fireEvent.click(toggle());
 
-  expect(toggle().getAttribute("aria-pressed")).toBe("false");
+  expect(toggle().getAttribute("aria-checked")).toBe("false");
   expect(root.dataset.theme).toBe("light");
   expect(localStorage.getItem("theme")).toBe("light");
 });
@@ -72,7 +72,7 @@ test("a remembered choice wins over the system", () => {
 
   render(<ThemeToggle />);
 
-  expect(toggle().getAttribute("aria-pressed")).toBe("true");
+  expect(toggle().getAttribute("aria-checked")).toBe("true");
 });
 
 test("until the user chooses, the switch follows a system change", () => {
@@ -81,7 +81,7 @@ test("until the user chooses, the switch follows a system change", () => {
 
   setSystem("dark");
 
-  expect(toggle().getAttribute("aria-pressed")).toBe("true");
+  expect(toggle().getAttribute("aria-checked")).toBe("true");
 });
 
 test("after the user chooses, a system change does not move the switch", () => {
@@ -91,10 +91,10 @@ test("after the user chooses, a system change does not move the switch", () => {
 
   setSystem("light");
 
-  expect(toggle().getAttribute("aria-pressed")).toBe("true");
+  expect(toggle().getAttribute("aria-checked")).toBe("true");
 });
 
-test("it is a real button, so the keyboard reaches it", () => {
+test("it is a real button element, so the keyboard reaches it", () => {
   system("light");
   render(<ThemeToggle />);
 
