@@ -1,20 +1,20 @@
 @import "tailwindcss";
 
 /* A day planner: lichen-grey paper, ink, and one highlighter yellow. In the dark, the same
-   planner sits under a desk lamp: deep green-grey paper, pale ink, and an ochre stroke that
+   planner sits under a desk lamp: earth-brown paper, warm sand ink, and an ochre-clay stroke that
    light text stays readable on. Each token is light-dark(light, dark); color-scheme picks
    the side. The page follows the system until the user presses the theme switch, which sets
    data-theme on <html> (see src/lib/theme.ts). */
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#eceee8, #151a17);
-  --sheet: light-dark(#f7f8f4, #1d2420);
-  --ink: light-dark(#1b2420, #e3e7df);
-  --slate: light-dark(#55605a, #a3ada6);
-  --rule: light-dark(#cbd0c8, #3a443f);
-  --marker: light-dark(#ffd84a, #6e5a14);
-  --alert: light-dark(#b3261e, #ff8f80);
-  --amber: light-dark(#7a4300, #e9b35a);
+  --paper: light-dark(#eceee8, #1c1713);
+  --sheet: light-dark(#f7f8f4, #272019);
+  --ink: light-dark(#1b2420, #ebe0d0);
+  --slate: light-dark(#55605a, #b8a894);
+  --rule: light-dark(#cbd0c8, #4d4034);
+  --marker: light-dark(#ffd84a, #7d5a24);
+  --alert: light-dark(#b3261e, #ff9c85);
+  --amber: light-dark(#7a4300, #e3a95f);
 }
 
 :root[data-theme="light"] {
