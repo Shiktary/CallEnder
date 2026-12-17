@@ -1,4 +1,4 @@
-# Google Calendar Assistant
+# CallEnder
 
 Describe an event in plain English, such as "Lunch with sam@example.com next Friday at 1pm at Cafe Nero", and the assistant turns it into a Google Calendar event. You check and correct every field, including the repeat rule and the guest list, and nothing is added to your calendar until you confirm. Guests get Google's usual email invitation.
 
